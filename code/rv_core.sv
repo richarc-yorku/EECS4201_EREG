@@ -23,11 +23,16 @@ module rv_core #(
     // Logic hole 1 (LH1) : In fetch, determining next PC on a jump/branch
     //               that will feed into jump_branch_i port in fetch module.
     //               No changes are necessary in fetch logic (fetch.sv)
+	// RESOLVED
+	//
     // fetch signals
     logic [AWIDTH-1:0] f_pc, pc;
     logic [DWIDTH-1:0] f_insn;
     logic pc_en;
     logic stall, flush;
+	logic jump_branch;
+	
+	assign jump_branch = e_brtaken;
 
     // stall and flush logic instantiation
     // For stage 1, you do not need to modify this
@@ -49,9 +54,9 @@ module rv_core #(
         .rst(reset),
         .next_pc_i(f_pc),
         .pc_en_i(1'b1),
-        .jump_branch_i(/*LH1???*/),
+        .jump_branch_i(jump_branch),
         .pc_o(pc),
-        .insn_o()
+        .insn_o(f_insn)
     );
 
     // ---------- DECODE STAGE ---------- //
