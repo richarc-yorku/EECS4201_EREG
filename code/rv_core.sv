@@ -103,6 +103,7 @@ module rv_core #(
 
     // Logic hole 3 (LH3): Please see igen.sv for details on LH3
     // immediate generator instantiation
+	// RESOLVED
     igen #(
         .DWIDTH(32)
     ) igen1 (
