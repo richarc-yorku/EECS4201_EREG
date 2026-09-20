@@ -149,13 +149,17 @@ module rv_core #(
 	
 	assign jump_branch = c_pcsel || e_brtaken;
 	assign f_pc = jump_branch ? {e_res[AWIDTH-1:1], 1'b0} : pc;
+	
+	// register file signals
+    logic [DWIDTH - 1:0] r_rs1data, r_rs2data;
 
     // Logic hole 5 (LH5): Complete the logic to determine the inputs to the ALU
     //                     alu_A, mux_B, alu_B
+	// RESOLVED
 
-    assign alu_A = /* LH5??? */
-    assign mux_B = /* LH5??? */
-    assign alu_B = /* LH5??? */
+    assign alu_A = c_rs1sel ? r_rs1data : d_pc;
+	assign mux_B = r_rs2data;
+	assign alu_B = c_rs2sel ? r_rs2data : d_imm;
 
     // Logic hole 6 (LH6): Please see execute.sv for details on LH6
     // Execute instantiation
@@ -222,8 +226,6 @@ module rv_core #(
     );
 
     // ---------- REGISTER FILE ------- //
-    // register file signals
-    logic [DWIDTH - 1:0] r_rs1data, r_rs2data;
     // Register file instantiation
     register_file #(
       .DWIDTH(DWIDTH)
