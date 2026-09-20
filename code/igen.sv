@@ -27,13 +27,13 @@ module igen #(
   // RESOLVED
   always_comb begin
     case (opcode_i)
+      `I_TYPE: begin
+        imm_o = {{20{insn_i[31]}}, `ITYPE_IMM};
+      end
       `I_TYPE_L: begin
         imm_o = {{20{insn_i[31]}}, `ITYPE_IMM};
       end
       `I_TYPE_JALR: begin
-        imm_o = {{20{insn_i[31]}}, `ITYPE_IMM};
-      end
-      `I_TYPE: begin
         imm_o = {{20{insn_i[31]}}, `ITYPE_IMM};
       end
       `S_TYPE: begin
@@ -42,14 +42,14 @@ module igen #(
       `B_TYPE: begin
         imm_o = {{19{insn_i[31]}}, `BTYPE_IMM};
       end
+      `J_TYPE: begin
+        imm_o = {11{insn_i[31]}, `JTYPE_IMM};
+      end
       `U_TYPE_LUI: begin
 	    imm_o = `UTYPE_IMM;
 	  end
 	  `U_TYPE_AUIPC: begin
 	    imm_o = `UTYPE_IMM;
-      end
-      `J_TYPE: begin
-        imm_o = {11{insn_i[31]}, `JTYPE_IMM};
       end
       default: begin
         imm_o = '0;

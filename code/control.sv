@@ -17,10 +17,10 @@
  * 3) 1-bit register write en regwren_o
  * 4) 1-bit rs1 select rs1sel_o
  * 5) 1-bit rs2 select rs2sel_o
- * 6) k-bit ALU select alusel_o				!
+ * 6) k-bit ALU select alusel_o
  * 7) 1-bit memory read en memren_o
  * 8) 1-bit memory write en memwren_o
- * 9) 2-bit writeback sel wbsel_o			!
+ * 9) 2-bit writeback sel wbsel_o
  */
 
 `include "constants.svh"
@@ -46,70 +46,111 @@ module control #(
     output logic [3:0] alusel_o
 );
 
-assign memren_o = (opcode_i == `I_TYPE_L);
-assign memwren_o = (opcode_i == `S_TYPE);
-assign immsel_o = !(opcode_i == `R_TYPE);
-
 /* Logic hole 4 (LH4): Complete the control path. This is a key logic module
                        that is crucial for correctness. Pay close attention to
                        this logic.
+RESOLVED
 */
 
-logic is_jump;
-assign is_jump = (opcode_i == `J_TYPE) || (opcode_i == `I_TYPE_JALR);
-/* LH4??? */
+assign pcsel_o = (opcode_i == `J_TYPE) || (opcode_i == `I_TYPE_JALR);
+assign immsel_o = !(opcode_i == `R_TYPE);
+assign regwren_o = (opcode_i != `S_TYPE) && (opcode_i != `B_TYPE);
+assign rs1sel_o = (opcode_i != `U_TYPE_LUI) && (opcode_i != `U_TYPE_AUIPC) && (opcode_i != `J_TYPE);
+assign rs2sel_o = (opcode_i == `R_TYPE) || (opcode_i == `S_TYPE) || (opcode_i == `B_TYPE);
+assign memren_o = (opcode_i == `I_TYPE_L);
+assign memwren_o = (opcode_i == `S_TYPE);
 
   always_comb begin
-    pcsel_o  = 1'b0;
-    regwren_o = 1'b0;
-    rs1sel_o = 1'b0;
-    rs2sel_o = 1'b0;
-    wbsel_o  = `WB_ALU;
-    alusel_o = `ALU_NOP;
     case (opcode_i)
-      `R_TYPE: begin
-		regwren_o = 1'b1;
-		rs1sel_o = 1'b1;
-		rs2sel_o = 1'b1;
-		wbsel_o  = `WB_ALU;
-	  end
+	  `R_TYPE: begin
+            wbsel_o = `WB_ALU;
+            case (funct3_i)
+                `F3_ADD: begin
+                    if (funct7_i == `F7_SUB)
+                        alusel_o = `ALU_SUB;
+                    else
+                        alusel_o = `ALU_ADD;
+                end
+                `F3_XOR:
+                    alusel_o = `ALU_XOR;
+                `F3_OR:
+                    alusel_o = `ALU_OR;
+                `F3_AND:
+                    alusel_o = `ALU_AND;
+                `F3_SLEFT:
+                    alusel_o = `ALU_SLL;
+                `F3_SRIGHT: begin
+                    if (funct7_i == `F7_SRA)
+                        alusel_o = `ALU_SRA;
+                    else
+                        alusel_o = `ALU_SRL;
+                end
+                `F3_SLT:
+                    alusel_o = `ALU_SLT;
+                `F3_SLTU:
+                    alusel_o = `ALU_SLTU;
+                default:
+                    alusel_o = `ALU_NOP;
+            endcase
+        end
+      `I_TYPE: begin
+            wbsel_o = `WB_ALU;
+            case (funct3_i)
+                `F3_ADD:
+                    alusel_o = `ALU_ADD;
+                `F3_XOR:
+                    alusel_o = `ALU_XOR;
+                `F3_OR:
+                    alusel_o = `ALU_OR;
+                `F3_AND:
+                    alusel_o = `ALU_AND;
+                `F3_SLEFT:
+                    alusel_o = `ALU_SLL;
+                `F3_SRIGHT: begin
+                    if (funct7_i == `F7_SRA)
+                        alusel_o = `ALU_SRA;
+                    else
+                        alusel_o = `ALU_SRL;
+                end
+                `F3_SLT:
+                    alusel_o = `ALU_SLT;
+                `F3_SLTU:
+                    alusel_o = `ALU_SLTU;
+                default:
+                    alusel_o = `ALU_NOP;
+            endcase
+        end
       `I_TYPE_L: begin
-		regwren_o = 1'b1;
-        rs1sel_o = 1'b1;
-		wbsel_o  = `WB_MEM;
+        wbsel_o  = `WB_MEM;
+		alusel_o = `ALU_ADD;
       end
       `I_TYPE_JALR: begin
-		pcsel_o = 1'b1;
-		regwren_o = 1'b1;
-        rs1sel_o = 1'b1;
-		wbsel_o  = `WB_PC4;
-      end
-      `I_TYPE: begin
-		regwren_o = 1'b1;
-        rs1sel_o = 1'b1;
-		wbsel_o  = `WB_ALU;
+        wbsel_o  = `WB_PC4;
+		alusel_o = `ALU_ADD;
       end
       `S_TYPE: begin
-        rs1sel_o = 1'b1;
-		rs2sel_o = 1'b1;
+        wbsel_o = `WB_ALU;
+		alusel_o = `ALU_ADD;
       end
       `B_TYPE: begin
-		pcsel_o = 1'b1;
-        rs1sel_o = 1'b1;
-		rs2sel_o = 1'b1;
-      end
-      `U_TYPE_LUI: begin
-		regwren_o = 1'b1;
-		wbsel_o  = `WB_IMM;
-	  end
-	  `U_TYPE_AUIPC: begin
-		regwren_o = 1'b1;
-		wbsel_o  = `WB_ALU;
+        wbsel_o = `WB_ALU;
+		alusel_o = `ALU_ADD;
       end
       `J_TYPE: begin
-		pcsel_o = 1'b1;
-		regwren_o = 1'b1;
-		wbsel_o  = `WB_PC4;
+        wbsel_o  = `WB_PC4;
+		alusel_o = `ALU_ADD;
+      end
+      `U_TYPE_LUI: begin
+	    wbsel_o  = `WB_IMM;
+		alusel_o = `ALU_NOP;
+	  end
+	  `U_TYPE_AUIPC: begin
+	    wbsel_o  = `WB_ALU;
+		alusel_o = `ALU_ADD;
+      end
+      default: begin
+        wbsel_o = `WB_ALU;
+        alusel_o = `ALU_NOP;
       end
     endcase
   end
