@@ -31,7 +31,7 @@ module rv_core #(
     logic stall, flush;
 	logic jump_branch;
 	
-	assign jump_branch = e_brtaken;
+	assign jump_branch = c_pcsel || e_brtaken;
 
     // stall and flush logic instantiation
     // For stage 1, you do not need to modify this
