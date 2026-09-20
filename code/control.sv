@@ -54,9 +54,13 @@ RESOLVED
 
 assign pcsel_o = (opcode_i == `J_TYPE) || (opcode_i == `I_TYPE_JALR);
 assign immsel_o = !(opcode_i == `R_TYPE);
-assign regwren_o = (opcode_i != `S_TYPE) && (opcode_i != `B_TYPE);
-assign rs1sel_o = (opcode_i != `U_TYPE_LUI) && (opcode_i != `U_TYPE_AUIPC) && (opcode_i != `J_TYPE);
-assign rs2sel_o = (opcode_i == `R_TYPE) || (opcode_i == `S_TYPE) || (opcode_i == `B_TYPE);
+assign regwren_o = (opcode_i == `R_TYPE)       || (opcode_i == `I_TYPE)      ||
+                   (opcode_i == `I_TYPE_L)     || (opcode_i == `I_TYPE_JALR) ||
+                   (opcode_i == `U_TYPE_LUI)   || (opcode_i == `U_TYPE_AUIPC) ||
+                   (opcode_i == `J_TYPE);
+assign rs1sel_o = (opcode_i != `U_TYPE_LUI) && (opcode_i != `U_TYPE_AUIPC) && 
+					(opcode_i != `J_TYPE);
+assign rs2sel_o = (opcode_i == `R_TYPE) || (opcode_i == `B_TYPE);
 assign memren_o = (opcode_i == `I_TYPE_L);
 assign memwren_o = (opcode_i == `S_TYPE);
 
