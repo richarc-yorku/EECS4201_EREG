@@ -115,6 +115,7 @@ module rv_core #(
     // ---------- CONTROL --------------- //
     // Logic hole 4 (LH4): Please see control.sv for details on LH4
     // control signals
+	// RESOLVED
     wire c_pcsel;
     wire c_immsel;
     wire c_regwren;
