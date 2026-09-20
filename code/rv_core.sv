@@ -30,8 +30,6 @@ module rv_core #(
     logic pc_en;
     logic stall, flush;
 	logic jump_branch;
-	
-	assign jump_branch = c_pcsel || e_brtaken;
 
     // stall and flush logic instantiation
     // For stage 1, you do not need to modify this
@@ -148,6 +146,9 @@ module rv_core #(
     // execute signals
     logic [DWIDTH - 1:0] alu_A, alu_B, mux_B, e_res;
     logic e_brtaken;
+	
+	assign jump_branch = c_pcsel || e_brtaken;
+	assign f_pc = jump_branch ? {e_res[AWIDTH-1:1], 1'b0} : pc;
 
     // Logic hole 5 (LH5): Complete the logic to determine the inputs to the ALU
     //                     alu_A, mux_B, alu_B
