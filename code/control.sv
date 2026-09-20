@@ -17,10 +17,10 @@
  * 3) 1-bit register write en regwren_o
  * 4) 1-bit rs1 select rs1sel_o
  * 5) 1-bit rs2 select rs2sel_o
- * 6) k-bit ALU select alusel_o
+ * 6) k-bit ALU select alusel_o				!
  * 7) 1-bit memory read en memren_o
  * 8) 1-bit memory write en memwren_o
- * 9) 2-bit writeback sel wbsel_o
+ * 9) 2-bit writeback sel wbsel_o			!
  */
 
 `include "constants.svh"
@@ -60,11 +60,56 @@ assign is_jump = (opcode_i == `J_TYPE) || (opcode_i == `I_TYPE_JALR);
 /* LH4??? */
 
   always_comb begin
+    pcsel_o  = 1'b0;
+    regwren_o = 1'b0;
+    rs1sel_o = 1'b0;
+    rs2sel_o = 1'b0;
+    wbsel_o  = `WB_ALU;
+    alusel_o = `ALU_NOP;
     case (opcode_i)
-      /* LH4??? */
-      default: begin
-        wbsel_o = `WB_ALU;
-        alusel_o = `ALU_NOP;
+      `R_TYPE: begin
+		regwren_o = 1'b1;
+		rs1sel_o = 1'b1;
+		rs2sel_o = 1'b1;
+		wbsel_o  = `WB_ALU;
+	  end
+      `I_TYPE_L: begin
+		regwren_o = 1'b1;
+        rs1sel_o = 1'b1;
+		wbsel_o  = `WB_MEM;
+      end
+      `I_TYPE_JALR: begin
+		pcsel_o = 1'b1;
+		regwren_o = 1'b1;
+        rs1sel_o = 1'b1;
+		wbsel_o  = `WB_PC4;
+      end
+      `I_TYPE: begin
+		regwren_o = 1'b1;
+        rs1sel_o = 1'b1;
+		wbsel_o  = `WB_ALU;
+      end
+      `S_TYPE: begin
+        rs1sel_o = 1'b1;
+		rs2sel_o = 1'b1;
+      end
+      `B_TYPE: begin
+		pcsel_o = 1'b1;
+        rs1sel_o = 1'b1;
+		rs2sel_o = 1'b1;
+      end
+      `U_TYPE_LUI: begin
+		regwren_o = 1'b1;
+		wbsel_o  = `WB_IMM;
+	  end
+	  `U_TYPE_AUIPC: begin
+		regwren_o = 1'b1;
+		wbsel_o  = `WB_ALU;
+      end
+      `J_TYPE: begin
+		pcsel_o = 1'b1;
+		regwren_o = 1'b1;
+		wbsel_o  = `WB_PC4;
       end
     endcase
   end
