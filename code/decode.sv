@@ -57,7 +57,7 @@ module decode #(
         //               rs1_o and rs2_o.
 		// RESOLVED
         // Source register rs1 for R-type, I-type, S-type, B-type instructions.
-        rs1_o = (`OPCODE != `U_TYPE && `OPCODE != `J_TYPE) ? insn_i[19:15] : 5'd0;
+        rs1_o = (`OPCODE != `U_TYPE_LUI && `OPCODE != `U_TYPE_AUIPC && `OPCODE != `J_TYPE) ? insn_i[19:15] : 5'd0;
         // Source registter rs2 for R-type, S-type, B-type instructions.
         rs2_o = (`OPCODE == `R_TYPE || `OPCODE == `S_TYPE || `OPCODE == `B_TYPE) ? insn_i[24:20] : 5'd0;
 

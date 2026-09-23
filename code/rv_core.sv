@@ -30,6 +30,9 @@ module rv_core #(
     logic pc_en;
     logic stall, flush;
 	logic jump_branch;
+	
+	assign jump_branch = c_pcsel || e_brtaken;
+	assign f_pc = jump_branch ? {e_res[AWIDTH-1:1], 1'b0} : pc;
 
     // stall and flush logic instantiation
     // For stage 1, you do not need to modify this
@@ -146,9 +149,6 @@ module rv_core #(
     // execute signals
     logic [DWIDTH - 1:0] alu_A, alu_B, mux_B, e_res;
     logic e_brtaken;
-	
-	assign jump_branch = c_pcsel || e_brtaken;
-	assign f_pc = jump_branch ? {e_res[AWIDTH-1:1], 1'b0} : pc;
 	
 	// register file signals
     logic [DWIDTH - 1:0] r_rs1data, r_rs2data;
