@@ -159,7 +159,7 @@ module rv_core #(
 
     assign alu_A = c_rs1sel ? r_rs1data : d_pc;
 	assign mux_B = r_rs2data;
-	assign alu_B = c_rs2sel ? r_rs2data : d_imm;
+	assign alu_B = c_rs2sel ? mux_B : d_imm;
 
     // Logic hole 6 (LH6): Please see execute.sv for details on LH6
     // Execute instantiation
