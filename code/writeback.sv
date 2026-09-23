@@ -32,7 +32,7 @@
     always_comb begin
         // Muxing the source of writeback data.
      //Assing writeback calue based on opperation
-     unique if (wbsel_i == `WB_ALU)
+     if (wbsel_i == `WB_ALU)
       writeback_data_o = alu_res_i;
      else if (wbsel_i == `WB_MEM)
       writeback_data_o = memory_data_i;
