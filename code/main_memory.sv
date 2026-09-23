@@ -100,6 +100,7 @@ module main_memory #(
 
     // Shift byte address from memory controller to word index for memory
     logic [AWIDTH-1:0] address;
+	// might need offset: (addr_i - BASE_ADDR)
     assign address = addr_i >> $clog2(AWIDTH/8);
 
     //---------- Memory Data Read ----------//
