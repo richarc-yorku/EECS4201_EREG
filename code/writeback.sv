@@ -41,7 +41,7 @@
      else if (wbsel_i == `WB_IMM)
       writeback_data_o = imm_i;
      else
-      writeback_data_o == alu_res_i;
+      writeback_data_o = alu_res_i;
     end
 
 endmodule : writeback
