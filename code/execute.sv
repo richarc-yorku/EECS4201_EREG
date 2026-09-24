@@ -77,7 +77,7 @@ module alu #(
             // For branch, jal, and jalr instructions calculate new PC
 			// ALU_ADD has two different cases depending on a branch or not
             `ALU_ADD: begin
-				if (opcode_i == `B_TYPE || opcode_i == `J_TYPE) begin
+				if (opcode_i == `B_TYPE) begin
         			res_o = pc_i + imm_i;
 				end
     			else begin
