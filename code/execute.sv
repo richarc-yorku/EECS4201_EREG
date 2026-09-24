@@ -75,8 +75,15 @@ module alu #(
     always_comb begin
         case (alusel_i)
             // For branch, jal, and jalr instructions calculate new PC
-			// ALU_ADD may need a case for branching, specifically to use pc + imm over rs1 + rs2
-            `ALU_ADD: res_o = rs1_i + rs2_i;
+			// ALU_ADD has two different cases depending on a branch or not
+            `ALU_ADD: begin
+				if (opcode_i == `B_TYPE) begin
+        			res_o = pc_i + imm_i;
+				end
+    			else begin
+        			res_o = rs1_i + rs2_i;
+				end
+			end	
             `ALU_SUB: res_o = rs1_i - rs2_i;
             `ALU_AND: res_o = rs1_i & rs2_i;
             `ALU_OR:  res_o = rs1_i | rs2_i;
