@@ -21,5 +21,14 @@ module stall_flush_logic (
    output logic stall_o,
    output logic flush_o
 );
-  // To be filled in Stage 2
+	
+	// flush wrong-fetched instructions on branch/jump
+	assign flush_o = br_jump_i;
+	
+	// stalll pipeline when hazard
+	assign stall_o = hazard_i && !br_jump_i;
+	
+	// enable fetch when no hazard or we just flushed
+	assign pc_en_o = !stall_o;
+
 endmodule: stall_flush_logic
