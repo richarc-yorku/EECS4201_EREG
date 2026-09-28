@@ -22,10 +22,6 @@ module rv_core #(
 	logic [12:0] ctrl_reg [3];
 
     // ---------- FETCH STAGE ----------- //
-    // Logic hole 1 (LH1) : In fetch, determining next PC on a jump/branch
-    //               that will feed into jump_branch_i port in fetch module.
-    //               No changes are necessary in fetch logic (fetch.sv)
-	// RESOLVED
     // fetch signals
     logic [AWIDTH-1:0] f_pc, pc;
     logic [DWIDTH-1:0] f_insn;
@@ -93,7 +89,6 @@ module rv_core #(
     logic [DWIDTH-1:0] d_insn;
     logic [AWIDTH-1:0] d_pc;
 
-    // Logic hole 2 (LH2): Please see decode.sv for details on LH2
     // decode instantiation
     decode #(
         .AWIDTH(32),
@@ -120,9 +115,6 @@ module rv_core #(
     assign d_imm = igen_imm;
     assign d_shamt = igen_imm[4:0];
 
-    // Logic hole 3 (LH3): Please see igen.sv for details on LH3
-    // immediate generator instantiation
-	// RESOLVED
     igen #(
         .DWIDTH(32)
     ) igen1 (
@@ -132,9 +124,6 @@ module rv_core #(
     );
 
     // ---------- CONTROL --------------- //
-    // Logic hole 4 (LH4): Please see control.sv for details on LH4
-    // control signals
-	// RESOLVED
     wire c_pcsel;
     wire c_immsel;
     wire c_regwren;
@@ -239,17 +228,11 @@ module rv_core #(
     // execute signals
     logic [DWIDTH - 1:0] e_alu_A, e_alu_B, e_mux_B, e_res;
     logic e_brtaken;
-	
-
-    // Logic hole 5 (LH5): Complete the logic to determine the inputs to the ALU
-    //                     alu_A, mux_B, alu_B
-	// RESOLVED
 
     assign e_alu_A = e_rs1sel ? e_rs1data : e_pc;
 	assign e_mux_B = e_rs2data;
 	assign e_alu_B = e_rs2sel ? e_mux_B : e_imm;
 
-    // Logic hole 6 (LH6): Please see execute.sv for details on LH6
     // Execute instantiation
     alu #(
       .DWIDTH(DWIDTH),
@@ -359,7 +342,6 @@ module rv_core #(
     wire [1:0] wb_wbsel = `M_W[`WBSEL];
 
     // ---------- WRITEBACK STAGE ------- //
-    // Logic hole 7 (LH7): Please see writeback.sv for details on LH7
     // write back signals
     logic [DWIDTH-1:0] wb_data;
     // write back instantiation
