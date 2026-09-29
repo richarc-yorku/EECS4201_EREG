@@ -22,7 +22,7 @@ module stall_flush_logic (
    output logic flush_o
 );
 	
-	// flush wrong-fetched instructions on branch/jump
+	// flush wrong-fetched instructions on branch
 	assign flush_o = br_jump_i;
 	
 	// stalll pipeline when hazard
