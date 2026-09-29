@@ -29,7 +29,7 @@ module rv_core #(
     logic stall, flush;
 	logic jump_branch;
 	
-	assign jump_branch = c_pcsel || e_brtaken;
+	assign jump_branch = e_pcsel || e_brtaken;
 	assign f_pc = jump_branch ? {e_res[AWIDTH-1:1], 1'b0} : pc;
 
     // stall and flush logic instantiation
@@ -51,17 +51,17 @@ module rv_core #(
         .clk(clk),
         .rst(reset),
         .next_pc_i(f_pc),
-        .pc_en_i(1'b1),
+        .pc_en_i(pc_en),
         .jump_branch_i(jump_branch),
         .pc_o(pc),
-        .insn_o(f_insn)
+        .insn_o()
     );
 
 	// ----- F/D PIPELINE REGISTER ------ //
     logic [DWIDTH-1:0] d_insn;
     logic [AWIDTH-1:0] d_pc;
 	
-	always_ff @(posedge clk && posedge reset) begin
+	always_ff @(posedge clk) begin
         if (reset) begin
             d_insn <= `NOP;
             d_pc   <= '0;
@@ -86,8 +86,6 @@ module rv_core #(
     logic [2:0] d_funct3;
     logic [4:0] d_shamt;
     logic [DWIDTH-1:0] d_imm;
-    logic [DWIDTH-1:0] d_insn;
-    logic [AWIDTH-1:0] d_pc;
 
     // decode instantiation
     decode #(
@@ -175,9 +173,9 @@ module rv_core #(
       .rst(reset),
       .rs1_i(d_rs1),
       .rs2_i(d_rs2),
-      .rd_i(d_rd),
+      .rd_i(wb_rd),
       .datawb_i(wb_data),
-      .regwren_i(c_regwren),
+      .regwren_i(wb_regwren),
       .rs1data_o(r_rs1data),
       .rs2data_o(r_rs2data)
     );
@@ -206,7 +204,7 @@ module rv_core #(
         end
         else begin
             // Squash the instruction currently in D as it moves into X.
-            ctrl_reg[0]	<= flush ? '0 : d_ctrl_bus;
+            ctrl_reg[0]	<= (flush || stall) ? '0 : d_ctrl_bus;
             e_pc		<= d_pc;
 			e_rd		<= d_rd;
             e_rs1data	<= r_rs1data;
@@ -269,14 +267,14 @@ module rv_core #(
             m_funct3	<= '0;
         end
         else begin
-            // No flush here: this instruction is older than / is branch
+            // No flush/stall here: this instruction is older than / is branch
             ctrl_reg[1]	<= `D_X;
-            m_pc		<= x_pc;
-            m_rd		<= x_rd;
-            m_imm		<= x_imm;
-            m_res		<= x_res;
-            m_storedata	<= x_mux_b;
-            m_funct3	<= x_funct3;
+            m_pc		<= e_pc;
+            m_rd		<= e_rd;
+            m_imm		<= e_imm;
+            m_res		<= e_res;
+            m_storedata	<= e_mux_B;
+            m_funct3	<= e_funct3;
         end
     end
 	
@@ -289,7 +287,7 @@ module rv_core #(
     logic [DWIDTH-1:0] m_data_o;
 
     // Read instruction from memory only if no reset.
-    assign insn_en = 1'b1;
+    assign insn_en = !reset;
 
     // Memory instantiation
     memory #(
@@ -300,7 +298,7 @@ module rv_core #(
         ) memory1 (
         .clk(clk),
         .rst(reset),
-        .pc_i(m_pc),
+        .pc_i(pc),
         .addr_i(m_res),
         .data_i(m_storedata),
         .funct3_i(m_funct3),
