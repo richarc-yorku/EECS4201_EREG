@@ -283,6 +283,7 @@ module rv_core #(
 	// ----- X/M PIPELINE REGISTER ------ //
     logic [AWIDTH-1:0]	m_pc;
     logic [4:0]			m_rd;
+	logic [4:0]			m_rs2;
     logic [DWIDTH-1:0]	m_imm;
     logic [DWIDTH-1:0]	m_res;
     logic [DWIDTH-1:0]	m_storedata;
@@ -293,6 +294,7 @@ module rv_core #(
             ctrl_reg[1]	<= '0;
             m_pc		<= '0;
             m_rd		<= '0;
+			m_rs2		<= '0;
             m_imm		<= '0;
             m_res		<= '0;
             m_storedata	<= '0;
@@ -303,6 +305,7 @@ module rv_core #(
             ctrl_reg[1]	<= `D_X;
             m_pc		<= e_pc;
             m_rd		<= e_rd;
+			m_rs2		<= e_rs2;
             m_imm		<= e_imm;
             m_res		<= e_res;
             m_storedata	<= e_mux_B;
@@ -313,6 +316,12 @@ module rv_core #(
 	// control bits for the instruction currently in M
     wire m_memren  = `X_M[`MEMREN];
     wire m_memwren = `X_M[`MEMWREN];
+	
+	// ----------- WM BYPASS ------------ //
+    wire wm_fwd_rs2 = wb_fwd_valid && (wb_rd == m_rs2);
+ 
+    logic [DWIDTH-1:0] m_storedata_fwd;
+    assign m_storedata_fwd = wm_fwd_rs2 ? wb_data : m_storedata;
 
     // ---------- MEMORY STAGE ---------- //
     logic insn_en;
@@ -332,7 +341,7 @@ module rv_core #(
         .rst(reset),
         .pc_i(pc),
         .addr_i(m_res),
-        .data_i(m_storedata),
+        .data_i(m_storedata_fwd),
         .funct3_i(m_funct3),
         .memren_i(m_memren),
         .memwren_i(m_memwren),
