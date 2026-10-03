@@ -183,6 +183,8 @@ module rv_core #(
 	// ----- D/X PIPELINE REGISTER ------ //
 	logic [AWIDTH-1:0]	e_pc;
 	logic [4:0]			e_rd;
+	logic [4:0]			e_rs1;
+	logic [4:0]			e_rs2;
     logic [DWIDTH-1:0]	e_rs1data;
     logic [DWIDTH-1:0]	e_rs2data;
     logic [DWIDTH-1:0]	e_imm;
@@ -195,6 +197,8 @@ module rv_core #(
             ctrl_reg[0]	<= '0;
 			e_rd		<= '0;
             e_pc		<= '0;
+            e_rs1		<= '0;
+            e_rs2		<= '0;
             e_rs1data	<= '0;
             e_rs2data	<= '0;
             e_imm		<= '0;
@@ -207,6 +211,8 @@ module rv_core #(
             ctrl_reg[0]	<= (flush || stall) ? '0 : d_ctrl_bus;
             e_pc		<= d_pc;
 			e_rd		<= d_rd;
+			e_rs1		<= d_rs1;
+			e_rs2		<= d_rs2;
             e_rs1data	<= r_rs1data;
             e_rs2data	<= r_rs2data;
             e_imm		<= d_imm;
@@ -221,14 +227,40 @@ module rv_core #(
     wire e_rs1sel		= `D_X[`RS1SEL];
     wire e_rs2sel		= `D_X[`RS2SEL];
     wire [3:0] e_alusel = `D_X[`ALUSEL];
+	
+	// ----------- MX BYPASS ------------ //
+    wire m_regwren_mx        = `X_M[`REGWREN];
+    wire [1:0] m_wbsel_mx    = `X_M[`WBSEL];
+    logic [DWIDTH-1:0] m_fwd_val;
+	
+    always_comb begin
+        case (m_wbsel_mx)
+            `WB_PC4: m_fwd_val = m_pc + 32'd4;
+            `WB_IMM: m_fwd_val = m_imm;
+            default: m_fwd_val = m_res;
+        endcase
+    end
+	
+    wire m_fwd_valid = m_regwren_mx && (m_rd != 5'd0) && (m_wbsel_mx != `WB_MEM);
+    wire mx_fwd_rs1  = m_fwd_valid && (m_rd == e_rs1);
+    wire mx_fwd_rs2  = m_fwd_valid && (m_rd == e_rs2);
+ 
+    // ----------- WX BYPASS ------------ //
+    wire wb_fwd_valid = wb_regwren && (wb_rd != 5'd0);
+    wire wx_fwd_rs1   = wb_fwd_valid && (wb_rd == e_rs1);
+    wire wx_fwd_rs2   = wb_fwd_valid && (wb_rd == e_rs2);
+ 
+    logic [DWIDTH-1:0] e_rs1data_fwd, e_rs2data_fwd;
+    assign e_rs1data_fwd = mx_fwd_rs1 ? m_fwd_val : (wx_fwd_rs1 ? wb_data : e_rs1data);
+    assign e_rs2data_fwd = mx_fwd_rs2 ? m_fwd_val : (wx_fwd_rs2 ? wb_data : e_rs2data);
 
     // ---------- EXECUTE STAGE --------- //
     // execute signals
     logic [DWIDTH - 1:0] e_alu_A, e_alu_B, e_mux_B, e_res;
     logic e_brtaken;
 
-    assign e_alu_A = e_rs1sel ? e_rs1data : e_pc;
-	assign e_mux_B = e_rs2data;
+    assign e_alu_A = e_rs1sel ? e_rs1data_fwd : e_pc;
+	assign e_mux_B = e_rs2data_fwd;
 	assign e_alu_B = e_rs2sel ? e_mux_B : e_imm;
 
     // Execute instantiation
