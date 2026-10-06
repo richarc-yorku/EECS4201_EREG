@@ -35,7 +35,7 @@ module rv_core #(
     // stall and flush logic instantiation
     // For stage 1, you do not need to modify this
     stall_flush_logic stall_flush (
-        .hazard_i(1'b0),
+        .hazard_i(load_use_hazard),
         .br_jump_i(jump_branch),
         .pc_en_o(pc_en),
         .stall_o(stall),
@@ -227,6 +227,16 @@ module rv_core #(
     wire e_rs1sel		= `D_X[`RS1SEL];
     wire e_rs2sel		= `D_X[`RS2SEL];
     wire [3:0] e_alusel = `D_X[`ALUSEL];
+	//New wires for stall signal
+    wire [1:0] e_wbsel  = `D_X[`WBSEL];
+	wire e_regwren      = `D_X[`REGWREN];
+ 
+    // ----------- Stall signal logic ------------ //
+	wire e_is_load       = e_regwren && (e_wbsel == `WB_MEM);
+	wire e_writes_nonzero = (e_rd != 5'd0);
+	wire d_needs_e_rd    = (e_rd == d_rs1) || (e_rd == d_rs2);
+
+	wire load_use_hazard = e_is_load && e_writes_nonzero && d_needs_e_rd;
 	
 	// ----------- MX BYPASS ------------ //
     wire m_regwren_mx        = `X_M[`REGWREN];
