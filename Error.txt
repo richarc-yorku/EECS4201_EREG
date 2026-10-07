@@ -1,0 +1,128 @@
+ /----------------------------------------------------------------------------\
+ |  yosys -- Yosys Open SYnthesis Suite                                       |
+ |  Copyright (C) 2012 - 2026  Claire Xenia Wolf <claire@yosyshq.com>         |
+ |  Distributed under an ISC-like license, type "license" to see terms        |
+ \----------------------------------------------------------------------------/
+ Yosys 0.62 (git sha1 7326bb7d6641500ecb285c291a54a662cb1e76cf, clang++ 21.1.2 -fPIC -O3)
+
+-- Executing script file `synthesis/synthesis.ys' --
+
+1. Executing SLANG frontend.
+Top level design units:
+    rv_core
+
+code/main_memory.sv:49:32: error: unknown macro or compiler directive '`MEM_DEPTH'
+    localparam int MEM_BYTES = `MEM_DEPTH;
+                               ^~~~~~~~~~
+code/main_memory.sv:49:42: error: expected expression
+    localparam int MEM_BYTES = `MEM_DEPTH;
+                                         ^
+code/rv_core.sv:32:30: error: identifier 'e_pcsel' used before its declaration
+        assign jump_branch = e_pcsel || e_brtaken;
+                             ^~~~~~~
+code/rv_core.sv:226:10: note: declared here
+    wire e_pcsel                = `D_X[`PCSEL];
+         ^
+code/rv_core.sv:32:41: error: identifier 'e_brtaken' used before its declaration
+        assign jump_branch = e_pcsel || e_brtaken;
+                                        ^~~~~~~~~
+code/rv_core.sv:272:11: note: declared here
+    logic e_brtaken;
+          ^
+code/rv_core.sv:33:38: error: identifier 'e_res' used before its declaration
+        assign f_pc = jump_branch ? {e_res[AWIDTH-1:1], 1'b0} : pc;
+                                     ^~~~~
+code/rv_core.sv:271:53: note: declared here
+    logic [DWIDTH - 1:0] e_alu_A, e_alu_B, e_mux_B, e_res;
+                                                    ^
+code/rv_core.sv:38:27: error: identifier 'load_use_hazard' used before its declaration
+                .hazard_i(load_use_hazard),///updated this
+                          ^~~~~~~~~~~~~~~
+code/rv_core.sv:239:14: note: declared here
+        wire load_use_hazard = e_is_load && e_writes_nonzero && d_needs_e_rd;
+             ^
+code/rv_core.sv:172:13: error: identifier 'wb_rd' used before its declaration
+      .rd_i(wb_rd),
+            ^~~~~
+code/rv_core.sv:371:33: note: declared here
+    logic [4:0]                 wb_rd;
+                                ^
+code/rv_core.sv:173:17: error: identifier 'wb_data' used before its declaration
+      .datawb_i(wb_data),
+                ^~~~~~~
+code/rv_core.sv:405:24: note: declared here
+    logic [DWIDTH-1:0] wb_data;
+                       ^
+code/rv_core.sv:174:18: error: identifier 'wb_regwren' used before its declaration
+      .regwren_i(wb_regwren),
+                 ^~~~~~~~~~
+code/rv_core.sv:400:10: note: declared here
+    wire wb_regwren    = `M_W[`REGWREN];
+         ^
+code/rv_core.sv:250:34: error: identifier 'm_pc' used before its declaration
+            `WB_PC4: m_fwd_val = m_pc + 32'd4;
+                                 ^~~~
+code/rv_core.sv:296:25: note: declared here
+    logic [AWIDTH-1:0]  m_pc;
+                        ^
+code/rv_core.sv:251:34: error: identifier 'm_imm' used before its declaration
+            `WB_IMM: m_fwd_val = m_imm;
+                                 ^~~~~
+code/rv_core.sv:299:25: note: declared here
+    logic [DWIDTH-1:0]  m_imm;
+                        ^
+code/rv_core.sv:252:34: error: identifier 'm_res' used before its declaration
+            default: m_fwd_val = m_res;
+                                 ^~~~~
+code/rv_core.sv:300:25: note: declared here
+    logic [DWIDTH-1:0]  m_res;
+                        ^
+code/rv_core.sv:256:41: error: identifier 'm_rd' used before its declaration
+    wire m_fwd_valid = m_regwren_mx && (m_rd != 5'd0) && (m_wbsel_mx != `WB_MEM);
+                                        ^~~~
+code/rv_core.sv:297:33: note: declared here
+    logic [4:0]                 m_rd;
+                                ^
+code/rv_core.sv:257:40: error: identifier 'm_rd' used before its declaration
+    wire mx_fwd_rs1  = m_fwd_valid && (m_rd == e_rs1);
+                                       ^~~~
+code/rv_core.sv:297:33: note: declared here
+    logic [4:0]                 m_rd;
+                                ^
+code/rv_core.sv:258:40: error: identifier 'm_rd' used before its declaration
+    wire mx_fwd_rs2  = m_fwd_valid && (m_rd == e_rs2);
+                                       ^~~~
+code/rv_core.sv:297:33: note: declared here
+    logic [4:0]                 m_rd;
+                                ^
+code/rv_core.sv:261:25: error: identifier 'wb_regwren' used before its declaration
+    wire wb_fwd_valid = wb_regwren && (wb_rd != 5'd0);
+                        ^~~~~~~~~~
+code/rv_core.sv:400:10: note: declared here
+    wire wb_regwren    = `M_W[`REGWREN];
+         ^
+code/rv_core.sv:261:40: error: identifier 'wb_rd' used before its declaration
+    wire wb_fwd_valid = wb_regwren && (wb_rd != 5'd0);
+                                       ^~~~~
+code/rv_core.sv:371:33: note: declared here
+    logic [4:0]                 wb_rd;
+                                ^
+code/rv_core.sv:262:42: error: identifier 'wb_rd' used before its declaration
+    wire wx_fwd_rs1   = wb_fwd_valid && (wb_rd == e_rs1);
+                                         ^~~~~
+code/rv_core.sv:371:33: note: declared here
+    logic [4:0]                 wb_rd;
+                                ^
+code/rv_core.sv:263:42: error: identifier 'wb_rd' used before its declaration
+    wire wx_fwd_rs2   = wb_fwd_valid && (wb_rd == e_rs2);
+                                         ^~~~~
+code/rv_core.sv:371:33: note: declared here
+    logic [4:0]                 wb_rd;
+                                ^
+code/rv_core.sv:266:67: error: identifier 'wb_data' used before its declaration
+    assign e_rs1data_fwd = mx_fwd_rs1 ? m_fwd_val : (wx_fwd_rs1 ? wb_data : e_rs1data);
+                                                                  ^~~~~~~
+code/rv_core.sv:405:24: note: declared here
+    logic [DWIDTH-1:0] wb_data;
+                       ^
+fatal error: too many errors emitted, stopping now [--error-limit=]
