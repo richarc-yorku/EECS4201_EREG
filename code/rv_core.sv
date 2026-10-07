@@ -62,13 +62,9 @@ module rv_core #(
     logic [AWIDTH-1:0] d_pc;
 	
 	always_ff @(posedge clk) begin
-        if (reset) begin
+        if (reset || flush) begin
             d_insn <= `NOP;
             d_pc   <= '0;
-        end
-        else if (flush) begin
-            d_insn <= `NOP;
-            d_pc   <= pc;
         end
         else if (!stall) begin
             d_insn <= f_insn;
@@ -191,6 +187,8 @@ module rv_core #(
     logic [2:0]			e_funct3;
     logic [6:0]			e_funct7;
     logic [6:0]			e_opcode;
+	// testing var
+	logic [DWIDTH-1:0]	e_insn;
 	
 	always_ff @(posedge clk) begin
         if (reset) begin
@@ -218,7 +216,9 @@ module rv_core #(
             e_imm		<= d_imm;
             e_funct3	<= d_funct3;
             e_funct7	<= d_funct7;
-            e_opcode	<= d_opcode;
+            e_opcode	<= (flush || stall) ? '0 : d_opcode;
+			// testing var
+			e_insn		<= (flush || stall) ? '0 : d_insn;
         end
     end
 	
@@ -300,6 +300,8 @@ module rv_core #(
     logic [DWIDTH-1:0]	m_res;
     logic [DWIDTH-1:0]	m_storedata;
     logic [2:0]			m_funct3;
+	// testing var
+	logic [DWIDTH-1:0]	m_insn;
  
     always_ff @(posedge clk) begin
         if (reset) begin
@@ -322,6 +324,8 @@ module rv_core #(
             m_res		<= e_res;
             m_storedata	<= e_mux_B;
             m_funct3	<= e_funct3;
+			// testing var
+			m_insn		<= e_insn;
         end
     end
 	
@@ -368,6 +372,8 @@ module rv_core #(
     logic [DWIDTH-1:0]	wb_imm;
     logic [DWIDTH-1:0]	wb_res;
     logic [DWIDTH-1:0]	wb_memdata;
+	// testing var
+	logic [DWIDTH-1:0]	wb_insn;
  
     always_ff @(posedge clk) begin
         if (reset) begin
@@ -385,6 +391,8 @@ module rv_core #(
             wb_imm		<= m_imm;
             wb_res		<= m_res;
             wb_memdata	<= m_data_o;
+			// testing var
+			wb_insn		<= m_insn;
         end
     end
  
