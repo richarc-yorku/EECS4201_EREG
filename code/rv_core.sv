@@ -29,6 +29,19 @@ module rv_core #(
     logic stall, flush;
 	logic jump_branch;
 	
+	// synthesis declarations
+	wire e_pcsel;
+	logic e_brtaken;
+	logic [DWIDTH - 1:0] e_res;
+	wire load_use_hazard;
+	logic [4:0] wb_rd;
+	logic [DWIDTH-1:0] wb_data;
+	wire wb_regwren;
+	logic [AWIDTH-1:0]	m_pc;
+    logic [DWIDTH-1:0]	m_imm;
+    logic [DWIDTH-1:0]	m_res;
+	logic [4:0]			m_rd;
+	
 	assign jump_branch = e_pcsel || e_brtaken;
 	assign f_pc = jump_branch ? {e_res[AWIDTH-1:1], 1'b0} : pc;
 
@@ -223,7 +236,7 @@ module rv_core #(
     end
 	
 	// control bits for the instruction currently in X
-    wire e_pcsel		= `D_X[`PCSEL];
+    assign e_pcsel		= `D_X[`PCSEL];
     wire e_rs1sel		= `D_X[`RS1SEL];
     wire e_rs2sel		= `D_X[`RS2SEL];
     wire [3:0] e_alusel = `D_X[`ALUSEL];
@@ -236,7 +249,7 @@ module rv_core #(
 	wire e_is_load       = e_regwren && (e_wbsel == `WB_MEM);
 	wire e_writes_nonzero = (e_rd != 5'd0);
 	wire d_needs_e_rd    = (e_rd == d_rs1) || (e_rd == d_rs2);
-	wire load_use_hazard = e_is_load && e_writes_nonzero && d_needs_e_rd;
+	assign load_use_hazard = e_is_load && e_writes_nonzero && d_needs_e_rd;
 
 
 	
@@ -268,8 +281,7 @@ module rv_core #(
 
     // ---------- EXECUTE STAGE --------- //
     // execute signals
-    logic [DWIDTH - 1:0] e_alu_A, e_alu_B, e_mux_B, e_res;
-    logic e_brtaken;
+    logic [DWIDTH - 1:0] e_alu_A, e_alu_B, e_mux_B;
 
     assign e_alu_A = e_rs1sel ? e_rs1data_fwd : e_pc;
 	assign e_mux_B = e_rs2data_fwd;
@@ -293,11 +305,11 @@ module rv_core #(
     );
 	
 	// ----- X/M PIPELINE REGISTER ------ //
-    logic [AWIDTH-1:0]	m_pc;
-    logic [4:0]			m_rd;
+    //logic [AWIDTH-1:0]	m_pc;
+    //logic [4:0]			m_rd;
 	logic [4:0]			m_rs2;
-    logic [DWIDTH-1:0]	m_imm;
-    logic [DWIDTH-1:0]	m_res;
+    //logic [DWIDTH-1:0]	m_imm;
+    //logic [DWIDTH-1:0]	m_res;
     logic [DWIDTH-1:0]	m_storedata;
     logic [2:0]			m_funct3;
 	// testing var
@@ -368,7 +380,6 @@ module rv_core #(
 	
 	// ---------- M/WB PIPELINE REGISTER ---------- //
     logic [AWIDTH-1:0]	wb_pc;
-    logic [4:0]			wb_rd;
     logic [DWIDTH-1:0]	wb_imm;
     logic [DWIDTH-1:0]	wb_res;
     logic [DWIDTH-1:0]	wb_memdata;
@@ -397,12 +408,11 @@ module rv_core #(
     end
  
     // control bits for the instruction currently in WB
-    wire wb_regwren    = `M_W[`REGWREN];
+    assign wb_regwren    = `M_W[`REGWREN];
     wire [1:0] wb_wbsel = `M_W[`WBSEL];
 
     // ---------- WRITEBACK STAGE ------- //
     // write back signals
-    logic [DWIDTH-1:0] wb_data;
     // write back instantiation
     writeback #(
       .DWIDTH(DWIDTH),
