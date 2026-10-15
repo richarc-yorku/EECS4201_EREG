@@ -29,20 +29,18 @@ module rv_core #(
     logic stall, flush;
 	logic jump_branch;
 	
+	// jump/branch determination => next pc
 	assign jump_branch = e_pcsel || e_brtaken;
 	assign f_pc = jump_branch ? {e_res[AWIDTH-1:1], 1'b0} : pc;
 
-    // stall and flush logic instantiation
-    // For stage 1, you do not need to modify this
     stall_flush_logic stall_flush (
-		.hazard_i(load_use_hazard),///updated this
+		.hazard_i(load_use_hazard),
         .br_jump_i(jump_branch),
         .pc_en_o(pc_en),
         .stall_o(stall),
         .flush_o(flush)
     );
 
-    // fetch instantiation
     fetch #(
         .AWIDTH(32),
         .DWIDTH(32),
@@ -83,7 +81,6 @@ module rv_core #(
     logic [4:0] d_shamt;
     logic [DWIDTH-1:0] d_imm;
 
-    // decode instantiation
     decode #(
         .AWIDTH(32),
         .DWIDTH(32)
@@ -127,7 +124,7 @@ module rv_core #(
     wire c_memwren;
     wire [1:0] c_wbsel;
     wire [3:0] c_alusel;
-    // control instantiation
+    
     control #(
         .DWIDTH(32)
     ) control1 (
@@ -228,17 +225,15 @@ module rv_core #(
     wire e_rs2sel		= `D_X[`RS2SEL];
     wire [3:0] e_alusel = `D_X[`ALUSEL];
 
-	
 	//New wires for stall signal
     wire [1:0] e_wbsel  = `D_X[`WBSEL];
 	wire e_regwren      = `D_X[`REGWREN];
+	
     // ----------- Stall signal logic ------------ //
 	wire e_is_load       = e_regwren && (e_wbsel == `WB_MEM);
 	wire e_writes_nonzero = (e_rd != 5'd0);
 	wire d_needs_e_rd    = (e_rd == d_rs1) || (e_rd == d_rs2);
 	wire load_use_hazard = e_is_load && e_writes_nonzero && d_needs_e_rd;
-
-
 	
 	// ----------- MX BYPASS ------------ //
     wire m_regwren_mx        = `X_M[`REGWREN];
@@ -267,7 +262,6 @@ module rv_core #(
     assign e_rs2data_fwd = mx_fwd_rs2 ? m_fwd_val : (wx_fwd_rs2 ? wb_data : e_rs2data);
 
     // ---------- EXECUTE STAGE --------- //
-    // execute signals
     logic [DWIDTH - 1:0] e_alu_A, e_alu_B, e_mux_B, e_res;
     logic e_brtaken;
 
@@ -275,7 +269,6 @@ module rv_core #(
 	assign e_mux_B = e_rs2data_fwd;
 	assign e_alu_B = e_rs2sel ? e_mux_B : e_imm;
 
-    // Execute instantiation
     alu #(
       .DWIDTH(DWIDTH),
       .AWIDTH(AWIDTH)
