@@ -232,7 +232,7 @@ module rv_core #(
     // ----------- Stall signal logic ------------ //
 	wire e_is_load       = e_regwren && (e_wbsel == `WB_MEM);
 	wire e_writes_nonzero = (e_rd != 5'd0);
-	wire d_needs_e_rd    = (e_rd == d_rs1) || (e_rd == d_rs2);
+	wire d_needs_e_rd    = (e_rd == d_rs1) || (e_rd == d_rs2 && d_opcode != `S_TYPE);
 	wire load_use_hazard = e_is_load && e_writes_nonzero && d_needs_e_rd;
 	
 	// ----------- MX BYPASS ------------ //
@@ -257,6 +257,7 @@ module rv_core #(
     wire wx_fwd_rs1   = wb_fwd_valid && (wb_rd == e_rs1);
     wire wx_fwd_rs2   = wb_fwd_valid && (wb_rd == e_rs2);
  
+	// ---------- COMMON FWD ------------ //
     logic [DWIDTH-1:0] e_rs1data_fwd, e_rs2data_fwd;
     assign e_rs1data_fwd = mx_fwd_rs1 ? m_fwd_val : (wx_fwd_rs1 ? wb_data : e_rs1data);
     assign e_rs2data_fwd = mx_fwd_rs2 ? m_fwd_val : (wx_fwd_rs2 ? wb_data : e_rs2data);
