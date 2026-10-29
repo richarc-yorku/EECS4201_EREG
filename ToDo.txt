@@ -1,0 +1,8 @@
+Stage2
+	X pipeline registers		(double check this one -R)
+	X stall_flush_logic		(not confident in this but it should allow testing -R)
+	stall signal
+	flush signal
+	Verification
+General
+	asynchronous reset
