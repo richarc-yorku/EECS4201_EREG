@@ -89,7 +89,7 @@ parameter logic [31:0] ZERO = 32'd0;
 `define STYPE_IMM {insn_i[31:25], insn_i[11:7]}
 `define BTYPE_IMM {insn_i[31], insn_i[7], insn_i[30:25], insn_i[11:8]}
 `define UTYPE_IMM {insn_i[31:12], 12'b0}
-`define JTYPE_IMM {insn_i[31], insn_i[19:12], insn_i[20], insn_i[30:21]}
+`define JTYPE_IMM {insn_i[31], insn_i[19:12], insn_i[20], insn_i[30:21], 1'b0}
 `define SHAMT_IMM insn_i[24:20]
 
 // ALU ops constants

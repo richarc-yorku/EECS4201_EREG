@@ -83,10 +83,9 @@ compile-tb: $(SIM_DIR)
 		-I$(DESIGN_DIR) \
 		-I$(VERIF_DIR) \
 		--top-module $(TOP_MODULE) \
-		-CFLAGS "-DVM_PREFIX=V$(TOP_MODULE) -DVL_TOP=V$(TOP_MODULE)" \
+		-CFLAGS "-DVM_PREFIX=V$(TOP_MODULE) -DVL_TOP=V$(TOP_MODULE) -DMEM_PATH=\\\"$(FULL_PATH)\\\"" \
 		-DSIMULATION \
 		-DMEM_DEPTH=1048576 \
-		-DMEM_PATH=\"$(FULL_PATH)\" \
 		-DLINE_COUNT=$(LINE_COUNT) \
 		$(TRACE_FLAGS) \
 		$(TB_SRC) \
@@ -186,6 +185,7 @@ tb-%: $(SIM_DIR)
 		-I$(VERIF_DIR) \
 		--top-module $* \
 		$(TRACE_FLAGS) \
+		-DMEM_DEPTH=1048576 \
 		$(VERIF_DIR)/$*.sv \
 		--Mdir $(OBJ_DIR)_$* \
 		-o V$*

@@ -23,11 +23,16 @@ module rv_core #(
     // Logic hole 1 (LH1) : In fetch, determining next PC on a jump/branch
     //               that will feed into jump_branch_i port in fetch module.
     //               No changes are necessary in fetch logic (fetch.sv)
+	// RESOLVED
     // fetch signals
     logic [AWIDTH-1:0] f_pc, pc;
     logic [DWIDTH-1:0] f_insn;
     logic pc_en;
     logic stall, flush;
+	logic jump_branch;
+	
+	assign jump_branch = c_pcsel || e_brtaken;
+	assign f_pc = jump_branch ? {e_res[AWIDTH-1:1], 1'b0} : pc;
 
     // stall and flush logic instantiation
     // For stage 1, you do not need to modify this
@@ -49,9 +54,9 @@ module rv_core #(
         .rst(reset),
         .next_pc_i(f_pc),
         .pc_en_i(1'b1),
-        .jump_branch_i(/*LH1???*/),
+        .jump_branch_i(jump_branch),
         .pc_o(pc),
-        .insn_o()
+        .insn_o(f_insn)
     );
 
     // ---------- DECODE STAGE ---------- //
@@ -99,6 +104,7 @@ module rv_core #(
 
     // Logic hole 3 (LH3): Please see igen.sv for details on LH3
     // immediate generator instantiation
+	// RESOLVED
     igen #(
         .DWIDTH(32)
     ) igen1 (
@@ -110,6 +116,7 @@ module rv_core #(
     // ---------- CONTROL --------------- //
     // Logic hole 4 (LH4): Please see control.sv for details on LH4
     // control signals
+	// RESOLVED
     wire c_pcsel;
     wire c_immsel;
     wire c_regwren;
@@ -142,13 +149,17 @@ module rv_core #(
     // execute signals
     logic [DWIDTH - 1:0] alu_A, alu_B, mux_B, e_res;
     logic e_brtaken;
+	
+	// register file signals
+    logic [DWIDTH - 1:0] r_rs1data, r_rs2data;
 
     // Logic hole 5 (LH5): Complete the logic to determine the inputs to the ALU
     //                     alu_A, mux_B, alu_B
+	// RESOLVED
 
-    assign alu_A = /* LH5??? */
-    assign mux_B = /* LH5??? */
-    assign alu_B = /* LH5??? */
+    assign alu_A = c_rs1sel ? r_rs1data : d_pc;
+	assign mux_B = r_rs2data;
+	assign alu_B = c_rs2sel ? mux_B : d_imm;
 
     // Logic hole 6 (LH6): Please see execute.sv for details on LH6
     // Execute instantiation
@@ -215,8 +226,6 @@ module rv_core #(
     );
 
     // ---------- REGISTER FILE ------- //
-    // register file signals
-    logic [DWIDTH - 1:0] r_rs1data, r_rs2data;
     // Register file instantiation
     register_file #(
       .DWIDTH(DWIDTH)
