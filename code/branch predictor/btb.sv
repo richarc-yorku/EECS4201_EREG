@@ -30,8 +30,9 @@
  *	- x_brtaken = 0 on a non-branch or a bubble is harmless as long as
  *	  x_pc cannot match a stored branch PC (full tags, and bubbles must
  *	  not carry the PC of a real branch).
- *	- TODO: test hysteresis.
- *			testbench.
+ *	- TODO: associativity
+ *			replacement policy
+ *			test hysteresis.
  *			integrate into rv_core.
  */
  
