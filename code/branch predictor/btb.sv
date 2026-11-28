@@ -1,18 +1,11 @@
 /*
  * Module: btb
  *
- * Description: Direct-mapped branch target buffer. Predicts taken branches
- * and jumps (branch, jal, jalr) and their targets from the fetch PC.
+ * Description: Set-associative branch target buffer. Predicts branches and 
+ *				their targets from the fetch PC.
  *
- * Policy:
- *	- An entry that hits always predicts TAKEN. Not-taken branches are
- *	  not recorded.
- *	- Each entry has one hysteresis bit ("strong"):
- *		miss + taken       : allocate entry, strong = 0
- *		hit  + taken       : strengthen entry, strong = 1, refresh target (jalr)
- *		hit  + not taken   : weaken entry, strong ? strong = 0 : invalidate entry
- *		miss + not taken   : no change
- *	- Full tags and a valid bit per entry.
+ * Policy: Pseudo-LRU, currently victim is lowest old entry
+ *
  *
  * Inputs:
  * 1) clk
@@ -23,24 +16,23 @@
  * 6) x_brtaken (X outcome)	(X)
  *
  * Outputs:
- * 1) f_pred_taken			(F)
- * 2) f_pred_target			(F)
+ * 1) f_hit					(F)
+ * 2) f_target				(F)
  * 
  * Notes:
- *	- x_brtaken = 0 on a non-branch or a bubble is harmless as long as
- *	  x_pc cannot match a stored branch PC (full tags, and bubbles must
- *	  not carry the PC of a real branch).
- *	- TODO: associativity
- *			replacement policy
- *			test hysteresis.
+ *	- x_brtaken = 0 will prevent any modifications to the btb
+ *	- TODO: jumps?
  *			integrate into rv_core.
+ *			random number generator instead of first oldest
  */
  
 `include "constants.svh"
  
 module btb #(
-	parameter int	AWIDTH = 32,
-	parameter int	ENTRIES = 16
+	parameter	AWIDTH = 32,
+	parameter	ENTRIES = 64,
+	parameter	SETS = 16,
+	parameter	WAYS = 4
 )(
 	input logic 					clk,
 	input logic 					rst,
@@ -48,69 +40,123 @@ module btb #(
 	input logic 	[AWIDTH-1:0]	x_pc,
 	input logic		[AWIDTH-1:0]	x_brtarget,
 	input logic 					x_brtaken,
-	output logic 					f_pred_taken,
-	output logic 	[AWIDTH-1:0]	f_pred_target
+	output logic 					f_hit,
+	output logic 	[AWIDTH-1:0]	f_target
 );
 
-	localparam int IDXW = $clog2(ENTRIES);
-	localparam int TAGW = AWIDTH - IDXW - 2;	// Direct address means IDXW is implied
-												// low 2 PC bits are always 0
+	localparam SET_W = $clog2(SETS);
+	localparam WAY_W = $clog2(WAYS);
+	localparam TAG_W = AWIDTH - SET_W - 2;
+	
+	initial begin
+		assert (ENTRIES == SETS*WAYS) else $fatal(0, "BTB: ENTRIES != SETS*WAYS");
+		assert (2**SET_W == SETS)	  else $fatal(0, "BTB: SETS must be a power of 2");
+		assert (WAYS >= 2)			  else $fatal(0, "BTB: WAYS must be >= 2"); 
+								// don't think this is strictly necessary but theres a
+								// lot of overhead that direct association does not
+								// make use of, should not be used for comparison
+    end
+	
 	// ------------------------------------
 	// Storage
 	// ------------------------------------
-	logic	[ENTRIES-1:0]	valid_q;
-	logic	[ENTRIES-1:0]	strong_q;
-	logic	[TAGW-1:0]		tag_q		[ENTRIES];
-	logic	[AWIDTH-1:0]	target_q	[ENTRIES];
+	typedef struct packed {
+	logic				valid;
+	logic				age;
+	logic [TAG_W-1:0]	tag;
+	logic [AWIDTH-1:0]	target;
+	} entry_t;
+	
+	entry_t mem [SETS][WAYS];
 	
 	// ------------------------------------
-	// Fetch Lookup
+	// Fetch Lookup (Comb)
 	// ------------------------------------
-	logic	[IDXW-1:0]	f_idx;
-	logic	[TAGW-1:0]	f_tag;
-	logic				f_hit;
+	logic [SET_W-1:0] f_set;
+	logic [TAG_W-1:0] f_tag;
+	assign f_set = f_pc[2 +: SET_W];
+	assign f_tag = f_pc[AWIDTH-1 -:TAG_W];
 	
-	assign f_idx = f_pc[IDXW+1:2];
-	assign f_tag = f_pc[AWIDTH-1:IDXW+2];
-	assign f_hit = valid_q[f_idx] && (tag_q[f_idx] == f_tag);
-	
-	assign f_pred_taken	 = f_hit;
-	assign f_pred_target = f_hit ? target_q[f_idx] : '0;
-	
-	// ------------------------------------
-	// Execute Lookup (Combinatorial)
-	// ------------------------------------
-	logic	[IDXW-1:0]	x_idx;
-	logic	[TAGW-1:0]	x_tag;
-	logic				x_hit;
-	
-	assign x_idx = x_pc[IDXW+1:2];
-	assign x_tag = x_pc[AWIDTH-1:IDXW+2];
-	assign x_hit = valid_q[x_idx] && (tag_q[x_idx] == x_tag);
-	
-	wire do_alloc	=  x_brtaken && !x_hit;
-	wire do_refresh	=  x_brtaken &&  x_hit;
-	wire do_weaken	= !x_brtaken &&  x_hit;
+	always_comb begin
+		f_hit 	 = 1'b0;
+		f_target = '0;
+		for (int i = 0; i < WAYS; i++) begin
+			if (mem[f_set][i].valid && mem[f_set][i].tag == f_tag) begin  // hit -> return target
+				f_hit = 1'b1;
+				f_target = mem[f_set][i].target;
+			end
+		end
+	end
 	
 	// ------------------------------------
-	// Update (clocked)
+	// Execute Lookup (Comb)
 	// ------------------------------------
-	always_ff @(posedge clk or posedge rst) begin
+	logic [SET_W-1:0] x_set;
+	logic [TAG_W-1:0] x_tag;
+	assign x_set = x_pc[2 +: SET_W];
+	assign x_tag = x_pc[AWIDTH-1 -:TAG_W];
+	
+	logic refresh, replace, clear_others;
+	logic [WAY_W-1:0] update_way;
+	
+	always_comb begin
+		logic found_inv, found_old;
+		logic [WAY_W-1:0] inv_way, old_way, refresh_way, ones_other;
+		found_inv = 1'b0; found_old = 1'b0;
+		inv_way = '0; old_way = '0; refresh_way = '0; ones_other = '0;
+		
+		refresh = 1'b0;
+		replace = 1'b0;
+		clear_others = 1'b0;
+		update_way = '0;
+		
+		if (x_brtaken) begin
+			for (int i = 0; i < WAYS; i++) begin
+				if (mem[x_set][i].valid && mem[x_set][i].tag == x_tag) begin
+					refresh     = 1'b1;
+					refresh_way = i[WAY_W-1:0];
+				end
+				if (!mem[x_set][i].valid && !found_inv) begin // get invalid for replace
+					found_inv = 1'b1;
+					inv_way   = i[WAY_W-1:0];
+				end
+				if (!mem[x_set][i].age && !found_old) begin // get old for replace
+					found_old = 1'b1;
+					old_way   = i[WAY_W-1:0];
+				end
+			end
+			
+			replace = !refresh;
+			update_way = refresh ? refresh_way : (found_inv ? inv_way : old_way);
+			
+			for (int i = 0; i < WAYS; i++) begin
+				if (i != update_way && mem[x_set][i].age)
+					ones_other++;
+			end
+			clear_others = (ones_other == WAYS-1);
+		end
+	end
+	
+	// ------------------------------------
+	// replace or refresh (clocked)
+	// ------------------------------------
+	always_ff @(posedge clk) begin
 		if (rst) begin
-			valid_q	<= '0;
-			strong_q	<= '0;
-		end else begin
-			if (do_alloc) begin
-				valid_q[x_idx]  <= 1'b1;
-				strong_q[x_idx] <= 1'b0;
-				tag_q[x_idx]	<= x_tag;
-				target_q[x_idx] <= x_brtarget;
-			end else if (do_refresh) begin
-				strong_q[x_idx] <= 1'b1;
-				target_q[x_idx] <= x_brtarget;
-			end else if (do_weaken) begin
-				if (strong_q[x_idx])  strong_q[x_idx] <= 0;
-				else 				  valid_q[x_idx]  <= 0;
+			for (int i = 0; i < SETS; i++)
+				for (int j = 0; j < WAYS; j++) begin
+					mem[i][j].valid <= 1'b0;
+					mem[i][j].age   <= 1'b0;
+				end
+		end else if (refresh || replace) begin
+			if (clear_others)
+				for (int i = 0; i < WAYS; i++)
+					mem[x_set][i].age <= 1'b0;
+			mem[x_set][update_way].age <= 1'b1;
+			
+			if (replace) begin
+				mem[x_set][update_way].valid <= 1'b1;
+				mem[x_set][update_way].tag <= x_tag;
+				mem[x_set][update_way].target <= x_brtarget;
 			end
 		end
 	end
