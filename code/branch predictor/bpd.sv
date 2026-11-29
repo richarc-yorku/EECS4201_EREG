@@ -115,4 +115,4 @@ module bpd #(
 		end
 	end
 
-endmodule : btb
+endmodule : bpd
