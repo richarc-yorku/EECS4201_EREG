@@ -27,6 +27,16 @@ MEM_FILE  := $(if $(TEST),$(TEST_DIR)/$(TEST).x,$(TEST_DIR)/default.x)
 FULL_PATH := $(TESTS_BASE_DIR)/$(MEM_FILE)
 MEM_NAME  := $(basename $(notdir $(MEM_FILE)))
 
+# --- OPTIONAL RUNTIME DATA (passed to top_tb as plusargs) ---
+DATA      ?=
+DATA_ADDR ?=
+TIMEOUT   ?=
+RUN_ARGS  := $(if $(DATA),+DATA_PATH=$(abspath $(DATA))) \
+             $(if $(DATA_ADDR),+DATA_ADDR=$(patsubst 0x%,%,$(DATA_ADDR)))\
+			 $(if $(TIMEOUT),+TIMEOUT=$(TIMEOUT))
+# Result-row / waveform name: <test>[__<datafile>]
+RUN_NAME  := $(MEM_NAME)$(if $(DATA),__$(basename $(notdir $(DATA))))
+
 # Find ALL subdirectories inside verif/tests/
 ALL_TEST_DIRS := $(notdir $(patsubst %/,%,$(wildcard $(TESTS_BASE_DIR)/*/)))
 
@@ -98,7 +108,7 @@ compile-tb: $(SIM_DIR)
 # --- SIMULATION EXECUTION ---
 run: compile-tb
 	@LOG_FILE="$(VERIF_DIR)/_results.txt"; \
-	$(OBJ_DIR)/Vtop_tb > sim_out.tmp 2>&1; \
+	$(OBJ_DIR)/Vtop_tb $(RUN_ARGS) > sim_out.tmp 2>&1; \
 	TIMESTAMP=$$(date '+%Y-%m-%d %H:%M:%S'); \
 	CYCLES=$$(sed -n 's/.*Total Cycles[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' sim_out.tmp | tail -n1); \
 	STALLS=$$(sed -n 's/.*Stalls[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' sim_out.tmp | tail -n1); \
@@ -109,13 +119,13 @@ run: compile-tb
 	SQUASHES=$${SQUASHES:-N/A}; \
 	CPI=$${CPI:-N/A}; \
 	if grep -q "Test Passed" sim_out.tmp; then \
-		printf "%-30s %-20s %-8s %-12s %-8s %-10s %-6s\n" "$(MEM_NAME)" "$$TIMESTAMP" "PASS" "$$CYCLES" "$$STALLS" "$$SQUASHES" "$$CPI" >> $$LOG_FILE; \
+		printf "%-30s %-20s %-8s %-12s %-8s %-10s %-6s\n" "$(RUN_NAME)" "$$TIMESTAMP" "PASS" "$$CYCLES" "$$STALLS" "$$SQUASHES" "$$CPI" >> $$LOG_FILE; \
 	else \
-		printf "%-30s %-20s %-8s %-12s %-8s %-10s %-6s\n" "$(MEM_NAME)" "$$TIMESTAMP" "FAIL" "$$CYCLES" "$$STALLS" "$$SQUASHES" "$$CPI" >> $$LOG_FILE; \
+		printf "%-30s %-20s %-8s %-12s %-8s %-10s %-6s\n" "$(RUN_NAME)" "$$TIMESTAMP" "FAIL" "$$CYCLES" "$$STALLS" "$$SQUASHES" "$$CPI" >> $$LOG_FILE; \
 	fi; \
 	cat sim_out.tmp; rm -f sim_out.tmp; \
 	for vcd in dump.vcd top_tb.vcd wave.vcd vlt_dump.vcd; do \
-		if [ -f "$$vcd" ]; then mv "$$vcd" $(SIM_DIR)/$(MEM_NAME).vcd; break; fi; \
+		if [ -f "$$vcd" ]; then mv "$$vcd" $(SIM_DIR)/$(RUN_NAME).vcd; break; fi; \
 	done
 
 # Runs all .x files in a target TEST_DIR folder
@@ -217,5 +227,10 @@ help:
 	@echo "  make sim TEST_DIR=<folder_name>                (Runs ALL .x files in tests/<folder_name>/)"
 	@echo "  make sim TEST_DIR=<folder_name> TEST=<name>    (Runs tests/<folder_name>/<name>.x)"
 	@echo "  make clean                                     (Deletes obj_dir, Sim, results, and wave outputs)"
+	@echo ""
+	@echo "Optional runtime arguments (append to sim / run / run-all, passed to top_tb as plusargs):"
+	@echo "  DATA=<file.x>                                  (+DATA_PATH: data image loaded into memory before the run)"
+	@echo "  DATA_ADDR=<hex>                                (+DATA_ADDR: byte address of the data image, default 01010000)"
+	@echo "  TIMEOUT=<cycles>                               (+TIMEOUT: cycle limit before the run is aborted, default 2000)"
 	@echo ""
 	

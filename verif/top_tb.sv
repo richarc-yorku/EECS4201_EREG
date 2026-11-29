@@ -2,10 +2,6 @@
 
 `timescale 1ns/1ps
 
-`ifndef TIMEOUT
-  `define TIMEOUT 32'd10000
-`endif
-
 `ifndef RESET_CYCLES
   `define RESET_CYCLES 2
 `endif
@@ -17,19 +13,52 @@ module top_tb;
    logic rst = 1;
    always #1 clk = ~clk;
 
-   localparam int DWIDTH = 32;
-   localparam int AWIDTH = 32;
-
    rv_core #(
-      .AWIDTH(AWIDTH),
-      .DWIDTH(DWIDTH)
+      .AWIDTH(`AWIDTH),
+      .DWIDTH(`DWIDTH)
    ) hut (
       .clk(clk),
       .reset(rst),
 	  .busy()
    );
 
+   // ------------------------------------
+   // Load data into memory (optional)
+   // ------------------------------------
+   string           data_path      = "";
+   logic [31:0]     data_addr      = 32'h01010000;
+   longint unsigned timeout_cycles = 2000;
+   longint          word_idx;
    
+   initial begin : setup
+      void'($value$plusargs("DATA_PATH=%s", data_path));
+      void'($value$plusargs("DATA_ADDR=%h", data_addr));
+      void'($value$plusargs("TIMEOUT=%d", timeout_cycles));
+	  
+      logic [`DWIDTH-1:0] word_idx = ((data_addr - MEM_BASE) >> 2);
+   
+      #0.5;
+
+      if (data_path != "") begin
+         if ((data_addr - `MEM_BASE) % 4 != 0)
+            $fatal(1, "DATA_ADDR must be word-aligned");
+		  
+         if (data_addr < `MEM_BASE || word_idx >= `MEM_DEPTH/4)
+            $fatal(1, "DATA_ADDR 0x%08h is outside memory", data_addr);
+			
+         $readmemh(data_path, hut.memory1.ram.main_memory, word_idx);
+      end
+      
+      $display("perf_tb:data_path=%s data_addr=0x%08h",
+          (data_path == "") ? "(none)" : data_path, data_addr);
+
+      repeat (`RESET_CYCLES) @(posedge clk);
+      @(negedge clk) rst = 0;
+   end
+   
+   // ------------------------------------
+   // Benchmark
+   // ------------------------------------
    reg is_program = 0;
       
    logic [DWIDTH-1:0] first_test_register, second_test_register;
@@ -40,7 +69,7 @@ module top_tb;
    // Latency counters to delay checks until instructions reach Writeback
    int ecall_delay_cnt    = 0;
    int program_delay_cnt  = 0;
-   localparam int PIPELINE_CYCLES = 1; // Adjust based on your pipeline depth
+   localparam int PIPELINE_CYCLES = 5; // Adjust based on your pipeline depth
 
    always_ff @(negedge clk) begin
       // --- ECALL TRIGGER & DELAY ---
@@ -93,7 +122,7 @@ module top_tb;
       end else begin
          rst <= 0;
       end
-      if (counter >= `TIMEOUT) begin
+      if (counter >= timeout_cycles) begin
          $display("========== Simulation TIMEOUT!!! ==========");
          $finish;
       end

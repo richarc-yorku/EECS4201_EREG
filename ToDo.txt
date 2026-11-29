@@ -3,12 +3,4 @@ GOALS
 	consistent variable names (use constants file)
 
 General
-	asynchronous reset
-	component testing
-
-Stage2
-	X pipeline registers		DONE
-	X stall_flush_logic		DONE
-	stall signal		DONE
-	flush signal		DONE
-	Verification		DONE
+	CPI benchmarks
