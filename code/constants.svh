@@ -10,7 +10,7 @@
 parameter logic [31:0] ZERO = 32'd0;
 
 // Memory defaults
-`define MEM_BASE 32'h01000000;
+`define MEM_BASE 32'h01000000
 
 // Width
 `define AWIDTH 32

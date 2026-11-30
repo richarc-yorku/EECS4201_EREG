@@ -31,11 +31,13 @@ module top_tb;
    longint          word_idx;
    
    initial begin : setup
+      logic [`DWIDTH-1:0] word_idx;
+	  
       void'($value$plusargs("DATA_PATH=%s", data_path));
       void'($value$plusargs("DATA_ADDR=%h", data_addr));
       void'($value$plusargs("TIMEOUT=%d", timeout_cycles));
 	  
-      logic [`DWIDTH-1:0] word_idx = ((data_addr - MEM_BASE) >> 2);
+      word_idx = ((data_addr - `MEM_BASE) >> 2);
    
       #0.5;
 
@@ -50,7 +52,7 @@ module top_tb;
       end
       
       $display("perf_tb:data_path=%s data_addr=0x%08h",
-          (data_path == "") ? "(none)" : data_path, data_addr);
+            (data_path == "") ? "(none)" : data_path, data_addr);
 
       repeat (`RESET_CYCLES) @(posedge clk);
       @(negedge clk) rst = 0;
@@ -61,7 +63,7 @@ module top_tb;
    // ------------------------------------
    reg is_program = 0;
       
-   logic [DWIDTH-1:0] first_test_register, second_test_register;
+   logic [`DWIDTH-1:0] first_test_register, second_test_register;
 
    assign first_test_register  = hut.register_file1.x[1];
    assign second_test_register = hut.register_file1.x[15];
@@ -114,14 +116,9 @@ module top_tb;
    end
 
    // Borrowed from clockgen.sv
-   integer counter = 0;
+   longint unsigned counter = 0;
    always_ff @(posedge clk) begin
       counter <= counter + 1;
-      if (counter < `RESET_CYCLES) begin
-         rst <= 1;
-      end else begin
-         rst <= 0;
-      end
       if (counter >= timeout_cycles) begin
          $display("========== Simulation TIMEOUT!!! ==========");
          $finish;
@@ -152,7 +149,7 @@ initial begin
       wait (!rst);
       forever begin
          @(posedge clk);
-
+		 //$display("%h + %h", hut.f_pc, hut.f_insn);
          total_cycles++;
          if (hut.flush) begin
             squashes++;
