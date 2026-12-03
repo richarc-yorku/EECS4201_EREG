@@ -8,6 +8,7 @@ DESIGN_DIR      := $(abspath $(VERIF_DIR)/../code)
 TESTS_BASE_DIR  := $(VERIF_DIR)/tests
 SIM_DIR         := $(VERIF_DIR)/Sim
 OBJ_DIR         := $(VERIF_DIR)/obj_dir
+DATA_DIR        := $(VERIF_DIR)/data
 BMARKS_DIR      := $(VERIF_DIR)/bmarks
 PERF_BMARKS_DIR := $(TESTS_BASE_DIR)/perf-bmarks
 LINKER_SCRIPT   := $(BMARKS_DIR)/link.ld
@@ -38,7 +39,7 @@ DATA      ?=
 DATA_ADDR ?=
 TIMEOUT   ?=
 RUN_ARGS  := +MEM_PATH=$(FULL_PATH) \
-			 $(if $(DATA),+DATA_PATH=$(abspath $(DATA))) \
+			 $(if $(DATA),+DATA_PATH=$(DATA_DIR)/$(DATA).x) \
              $(if $(DATA_ADDR),+DATA_ADDR=$(patsubst 0x%,%,$(DATA_ADDR)))\
 			 $(if $(TIMEOUT),+TIMEOUT=$(TIMEOUT))
 # Result-row / waveform name: <test>[__<datafile>]
@@ -114,6 +115,10 @@ compile-tb: $(SIM_DIR)
 
 # --- SIMULATION EXECUTION ---
 run: compile-tb
+	@if [ -n "$(DATA)" ] && [ ! -f "$(DATA_DIR)/$(DATA).x" ]; then \
+		echo "ERROR: Data file $(DATA_DIR)/$(DATA) does not exist"; \
+		exit 1; \
+	fi
 	@LOG_FILE="$(VERIF_DIR)/_results.txt"; \
 	$(OBJ_DIR)/Vtop_tb $(RUN_ARGS) > sim_out.tmp 2>&1; \
 	TIMESTAMP=$$(date '+%Y-%m-%d %H:%M:%S'); \
@@ -269,8 +274,8 @@ help:
 	@echo "  make clean                                     (Deletes obj_dir, Sim, results, and wave outputs)"
 	@echo ""
 	@echo "Optional runtime arguments (append to sim / run / run-all, passed to top_tb as plusargs):"
-	@echo "  DATA=<file.x>                                  (+DATA_PATH: data image loaded into memory before the run)"
-	@echo "  DATA_ADDR=<hex>                                (+DATA_ADDR: byte address of the data image, default 02000000)"
+	@echo "  DATA=<name>                                    (+DATA: loads verif/data/<name>.x into memory before the run)"
+	@echo "  DATA_ADDR=<hex>                                (+DATA_ADDR: byte address of the data image, default 01010000)"
 	@echo "  TIMEOUT=<cycles>                               (+TIMEOUT: cycle limit before the run is aborted, default 2000)"
 	@echo ""
 	

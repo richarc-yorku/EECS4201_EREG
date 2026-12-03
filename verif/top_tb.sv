@@ -26,7 +26,7 @@ module top_tb;
    // Load data into memory (optional)
    // ------------------------------------
    string           data_path      = "";
-   logic [31:0]     data_addr      = 32'h02000000;
+   logic [31:0]     data_addr      = 32'h01010000;
    longint unsigned timeout_cycles = 2000;
    longint          word_idx;
    
