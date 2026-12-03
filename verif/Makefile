@@ -31,7 +31,8 @@ MEM_NAME  := $(basename $(notdir $(MEM_FILE)))
 DATA      ?=
 DATA_ADDR ?=
 TIMEOUT   ?=
-RUN_ARGS  := $(if $(DATA),+DATA_PATH=$(abspath $(DATA))) \
+RUN_ARGS  := +MEM_PATH=$(FULL_PATH) \
+			 $(if $(DATA),+DATA_PATH=$(abspath $(DATA))) \
              $(if $(DATA_ADDR),+DATA_ADDR=$(patsubst 0x%,%,$(DATA_ADDR)))\
 			 $(if $(TIMEOUT),+TIMEOUT=$(TIMEOUT))
 # Result-row / waveform name: <test>[__<datafile>]
@@ -93,7 +94,7 @@ compile-tb: $(SIM_DIR)
 		-I$(DESIGN_DIR) \
 		-I$(VERIF_DIR) \
 		--top-module $(TOP_MODULE) \
-		-CFLAGS "-DVM_PREFIX=V$(TOP_MODULE) -DVL_TOP=V$(TOP_MODULE) -DMEM_PATH=\\\"$(FULL_PATH)\\\"" \
+		-CFLAGS "-DVM_PREFIX=V$(TOP_MODULE) -DVL_TOP=V$(TOP_MODULE)" \
 		-DSIMULATION \
 		-DMEM_DEPTH=1048576 \
 		-DLINE_COUNT=$(LINE_COUNT) \
@@ -230,7 +231,7 @@ help:
 	@echo ""
 	@echo "Optional runtime arguments (append to sim / run / run-all, passed to top_tb as plusargs):"
 	@echo "  DATA=<file.x>                                  (+DATA_PATH: data image loaded into memory before the run)"
-	@echo "  DATA_ADDR=<hex>                                (+DATA_ADDR: byte address of the data image, default 01010000)"
+	@echo "  DATA_ADDR=<hex>                                (+DATA_ADDR: byte address of the data image, default 02000000)"
 	@echo "  TIMEOUT=<cycles>                               (+TIMEOUT: cycle limit before the run is aborted, default 2000)"
 	@echo ""
 	

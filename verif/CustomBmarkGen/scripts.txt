@@ -1,0 +1,3 @@
+riscv64-unknown-elf-gcc -O0 -march=rv32i -mabi=ilp32 -mno-relax -ffreestanding -nostdlib -nostartfiles -T link.ld testAdder.c -o testAdder.elf
+riscv64-unknown-elf-objcopy -O binary testAdder.elf testAdder.bin
+od -An -v -tx4 -w4 testAdder.bin | tr -d ' ' > testAdder.x
