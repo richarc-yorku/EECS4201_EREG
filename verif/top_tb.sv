@@ -75,14 +75,7 @@ module top_tb;
 
    always_ff @(negedge clk) begin
       // --- ECALL TRIGGER & DELAY ---
-      if (hut.f_insn == 32'h00000073) begin
-         ecall_delay_cnt <= PIPELINE_CYCLES;
-      end 
-      else if (ecall_delay_cnt > 1) begin
-         ecall_delay_cnt <= ecall_delay_cnt - 1;
-      end 
-      else if (ecall_delay_cnt == 1) begin
-         ecall_delay_cnt <= 0;
+      if (hut.wb_insn == 32'h00000073) begin
          $display("========== Simulation Completed! ==========");
          if (first_test_register == 1) begin
             $display("Test Passed");
@@ -95,15 +88,8 @@ module top_tb;
       end
 
       // --- RET PROGRAM TRIGGER & DELAY ---
-      if (hut.f_insn == 32'h00008067) is_program <= 1;
-
-      if (is_program && (hut.register_file1.x[2] == 32'h01000000 + `MEM_DEPTH) && program_delay_cnt == 0) begin
-         program_delay_cnt <= PIPELINE_CYCLES;
-      end else if (program_delay_cnt > 1) begin
-         program_delay_cnt <= program_delay_cnt - 1;
-      end else if (program_delay_cnt == 1) begin
-         program_delay_cnt <= 0;
-         $display("========== Simulation Completed! ==========");
+      if (hut.wb_pc != 0 && hut.wb_insn == 32'h00008067) begin
+		 $display("========== Simulation Completed! ==========");
          if (second_test_register == 1) begin
             $display("Test Passed");
             print_metrics(); // Call the function to print metrics
@@ -143,8 +129,8 @@ module top_tb;
    `endif
 
 initial begin
-      $dumpfile("top_tb.vcd");
-      $dumpvars(0, top_tb);
+      //$dumpfile("top_tb.vcd");
+      //$dumpvars(0, top_tb);
       $system("date");
       wait (!rst);
       forever begin

@@ -3,11 +3,17 @@
 # ==============================================================================
 
 # --- PATH DEFINITIONS ---
-VERIF_DIR      := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
-DESIGN_DIR     := $(abspath $(VERIF_DIR)/../code)
-TESTS_BASE_DIR := $(VERIF_DIR)/tests
-SIM_DIR        := $(VERIF_DIR)/Sim
-OBJ_DIR        := $(VERIF_DIR)/obj_dir
+VERIF_DIR       := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+DESIGN_DIR      := $(abspath $(VERIF_DIR)/../code)
+TESTS_BASE_DIR  := $(VERIF_DIR)/tests
+SIM_DIR         := $(VERIF_DIR)/Sim
+OBJ_DIR         := $(VERIF_DIR)/obj_dir
+BMARKS_DIR      := $(VERIF_DIR)/bmarks
+PERF_BMARKS_DIR := $(TESTS_BASE_DIR)/perf-bmarks
+LINKER_SCRIPT   := $(BMARKS_DIR)/link.ld
+
+RISCV_CC        ?= riscv64-unknown-elf-gcc
+RISCV_OBJCOPY   ?= riscv64-unknown-elf-objcopy
 
 # --- COMPILER CONFIG ---
 VERILATOR ?= verilator
@@ -53,7 +59,7 @@ HAS_FLUSH := $(shell grep -E -q '\bflush\b'  path/to/hut.sv && echo "-DHAS_FLUSH
 
 EXTRA_FLAGS += $(HAS_FLUSH) $(HAS_STALL)
 
-.PHONY: all clean help run run-all sim sim-all $(SIM_DIR)
+.PHONY: all clean help run run-all sim sim-all benchmark $(SIM_DIR)
 
 all: sim-all
 
@@ -212,6 +218,38 @@ tb-%: $(SIM_DIR)
 		fi; \
 	done
 
+# ==============================================================================
+# BENCHMARK COMPILATION
+# ==============================================================================
+
+benchmark:
+	@if [ ! -f "$(BMARKS_DIR)/$(NAME).c" ]; then \
+		echo "ERROR: $(BMARKS_DIR)/$(NAME).c does not exist"; \
+		exit 1; \
+	fi
+	@if [ ! -f "$(LINKER_SCRIPT)" ]; then \
+		echo "ERROR: Linker script $(LINKER_SCRIPT) does not exist"; \
+		exit 1; \
+	fi
+	@set -e; \
+	TMP_DIR=$$(mktemp -d); \
+	trap 'rm -rf "$$TMP_DIR"' EXIT; \
+	echo "Compiling benchmark: $(NAME)"; \
+	$(RISCV_CC) -O0 -march=rv32i -mabi=ilp32 -mno-relax \
+		-ffreestanding -nostdlib -nostartfiles \
+		-T "$(LINKER_SCRIPT)" \
+		"$(BMARKS_DIR)/$(NAME).c" \
+		-o "$$TMP_DIR/$(NAME).elf"; \
+	echo "Converting ELF to binary..."; \
+	$(RISCV_OBJCOPY) -O binary \
+		"$$TMP_DIR/$(NAME).elf" \
+		"$$TMP_DIR/$(NAME).bin"; \
+	echo "Converting binary to RV32I hex words..."; \
+	od -An -v -tx4 -w4 "$$TMP_DIR/$(NAME).bin" | tr -d ' ' \
+		> "$$TMP_DIR/$(NAME).x"; \
+	mkdir -p "$(PERF_BMARKS_DIR)"; \
+	mv "$$TMP_DIR/$(NAME).x" "$(PERF_BMARKS_DIR)/$(NAME).x"; \
+	echo "Benchmark created: $(PERF_BMARKS_DIR)/$(NAME).x"
 
 clean:
 	@echo "Cleaning artifacts..."
@@ -227,6 +265,7 @@ help:
 	@echo "  make run-all                                   (Alias for make sim-all if TEST_DIR is omitted)"
 	@echo "  make sim TEST_DIR=<folder_name>                (Runs ALL .x files in tests/<folder_name>/)"
 	@echo "  make sim TEST_DIR=<folder_name> TEST=<name>    (Runs tests/<folder_name>/<name>.x)"
+	@echo "  make benchmark NAME=<name>                     (Compiles bmarks/<name>.c into tests/perf-bmarks/<name>.x)"
 	@echo "  make clean                                     (Deletes obj_dir, Sim, results, and wave outputs)"
 	@echo ""
 	@echo "Optional runtime arguments (append to sim / run / run-all, passed to top_tb as plusargs):"
