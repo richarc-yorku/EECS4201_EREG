@@ -6,10 +6,6 @@
 
 int count = DATA_SIZE;
 
-int main(void) {
-    return traverse(0);
-}
-
 int traverse(int node) {
     if (node == -1 || count <= 0) {
         return 0;
@@ -26,4 +22,8 @@ int traverse(int node) {
     sum += traverse(right);
 
     return sum;
+}
+
+int main(void) {
+    return traverse(0);
 }
