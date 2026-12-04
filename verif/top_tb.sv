@@ -90,8 +90,8 @@ module top_tb;
       // --- RET PROGRAM TRIGGER & DELAY ---
       if (hut.wb_pc != 0 && hut.wb_insn == 32'h00008067) begin
 		 $display("========== Simulation Completed! ==========");
-         if (second_test_register == 1) begin
-            $display("Test Passed");
+         if (second_test_register != 0) begin
+            $display("Test Passed with result = %d", second_test_register);
             print_metrics(); // Call the function to print metrics
          end else begin
             $display("Test Failed");

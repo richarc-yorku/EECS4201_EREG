@@ -1,0 +1,3 @@
+searches expect 512 words of data sorted from low -> high
+bubblesort expects 128 words of data (make sure to set TIMEOUT >= 300_000)
+recursiveTree expects words in 3-word sections: <value><left addr><right addr>, addr should be -1 when no child exists
