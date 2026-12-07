@@ -130,10 +130,10 @@ module btb #(
 			update_way = refresh ? refresh_way : (found_inv ? inv_way : old_way);
 			
 			for (int i = 0; i < WAYS; i++) begin
-				if (i != update_way && mem[x_set][i].age)
+				if (i[WAY_W-1:0] != update_way && mem[x_set][i].age)
 					ones_other++;
 			end
-			clear_others = (ones_other == WAYS-1);
+			clear_others = (ones_other == WAY_W'(WAYS-1));
 		end
 	end
 	

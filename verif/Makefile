@@ -11,6 +11,7 @@ OBJ_DIR         := $(VERIF_DIR)/obj_dir
 DATA_DIR        := $(VERIF_DIR)/data
 BMARKS_DIR      := $(VERIF_DIR)/bmarks
 PERF_BMARKS_DIR := $(TESTS_BASE_DIR)/perf-bmarks
+UNIT_DIR        := $(VERIF_DIR)/unit_tests
 LINKER_SCRIPT   := $(BMARKS_DIR)/link.ld
 
 RISCV_CC        ?= riscv64-unknown-elf-gcc
@@ -42,6 +43,7 @@ RUN_ARGS  := +MEM_PATH=$(FULL_PATH) \
 			 $(if $(DATA),+DATA_PATH=$(DATA_DIR)/$(DATA).x) \
              $(if $(DATA_ADDR),+DATA_ADDR=$(patsubst 0x%,%,$(DATA_ADDR)))\
 			 $(if $(TIMEOUT),+TIMEOUT=$(TIMEOUT))
+			 
 # Result-row / waveform name: <test>[__<datafile>]
 RUN_NAME  := $(MEM_NAME)$(if $(DATA),__$(basename $(notdir $(DATA))))
 
@@ -52,7 +54,7 @@ ALL_TEST_DIRS := $(notdir $(patsubst %/,%,$(wildcard $(TESTS_BASE_DIR)/*/)))
 LINE_COUNT := $(strip $(shell [ -f "$(FULL_PATH)" ] && grep -c '[^[:space:]]' "$(FULL_PATH)" || echo 0))
 
 # Automatically collect all .sv files in design/code/
-DESIGN_SRCS := $(wildcard $(DESIGN_DIR)/*.sv)
+DESIGN_SRCS := $(shell find $(DESIGN_DIR) -type f -name '*.sv' | sort)
 
 # Automatically inspect hut.sv for signals before compiling
 HAS_STALL := $(shell grep -E -q '\bstall\b'  path/to/hut.sv && echo "-DHAS_STALL_SIGNAL")
@@ -60,7 +62,7 @@ HAS_FLUSH := $(shell grep -E -q '\bflush\b'  path/to/hut.sv && echo "-DHAS_FLUSH
 
 EXTRA_FLAGS += $(HAS_FLUSH) $(HAS_STALL)
 
-.PHONY: all clean help run run-all sim sim-all benchmark $(SIM_DIR)
+.PHONY: all clean help run run-all sim sim-all unit benchmark $(SIM_DIR)
 
 all: sim-all
 
@@ -98,7 +100,7 @@ compile-tb: $(SIM_DIR)
 		--timing \
 		--trace \
 		--timescale 1ns/1ps \
-		-I$(DESIGN_DIR) \
+		$(addprefix -I,$(shell find $(DESIGN_DIR) -type d)) \
 		-I$(VERIF_DIR) \
 		--top-module $(TOP_MODULE) \
 		-CFLAGS "-DVM_PREFIX=V$(TOP_MODULE) -DVL_TOP=V$(TOP_MODULE)" \
@@ -202,7 +204,7 @@ tb-%: $(SIM_DIR)
 		--timing \
 		--trace \
 		--timescale 1ns/1ps \
-		-y $(DESIGN_DIR) \
+		$(addprefix -y ,$(shell find $(DESIGN_DIR) -type d)) \
 		+librescan \
 		-I$(VERIF_DIR) \
 		--top-module $* \
@@ -222,6 +224,55 @@ tb-%: $(SIM_DIR)
 			break; \
 		fi; \
 	done
+
+# ==============================================================================
+# UNIT TESTS
+# ==============================================================================
+UNIT_TBS := $(if $(NAME),$(UNIT_DIR)/$(basename $(NAME)).sv,$(sort $(wildcard $(UNIT_DIR)/*.sv)))
+
+unit: $(SIM_DIR)
+	@if [ -z "$(UNIT_TBS)" ]; then \
+		echo "ERROR: no .sv testbenches found in $(UNIT_DIR)"; \
+		exit 1; \
+	fi
+	@if [ -n "$(NAME)" ] && [ ! -f "$(UNIT_TBS)" ]; then \
+		echo "ERROR: $(UNIT_TBS) does not exist"; \
+		exit 1; \
+	fi
+	@pass=0; fail=0; failed=""; \
+	for tb in $(UNIT_TBS); do \
+		name=$$(basename $$tb .sv); \
+		echo "";\
+		echo "------------------------------------------------------------"; \
+		echo "Unit test: $$name"; \
+		echo "------------------------------------------------------------"; \
+		if $(VERILATOR) --binary -sv \
+			--timing \
+			--trace \
+			--timescale 1ns/1ps \
+			$(addprefix -y ,$(shell find $(DESIGN_DIR) -type d)) \
+			+librescan \
+			-I$(VERIF_DIR) \
+			--top-module $$name \
+			$(TRACE_FLAGS) \
+			-DMEM_DEPTH=1048576 \
+			$$tb \
+			--Mdir $(OBJ_DIR)_$$name \
+			-MAKEFLAGS "-s --no-print-directory" \
+			--quiet-stats \
+			-o V$$name \
+		&& $(OBJ_DIR)_$$name/V$$name; then \
+			pass=$$((pass+1)); \
+		else \
+			fail=$$((fail+1)); failed="$$failed $$name"; \
+		fi; \
+		for vcd in $$name.vcd dump.vcd wave.vcd; do \
+			if [ -f "$$vcd" ]; then mv "$$vcd" $(SIM_DIR)/$$name.vcd; break; fi; \
+		done; \
+	done; \
+	echo ""; \
+	echo "Unit tests: $$pass passed, $$fail failed"; \
+	if [ $$fail -ne 0 ]; then echo "Failed:$$failed"; exit 1; fi
 
 # ==============================================================================
 # BENCHMARK COMPILATION
@@ -271,6 +322,7 @@ help:
 	@echo "  make sim TEST_DIR=<folder_name>                (Runs ALL .x files in tests/<folder_name>/)"
 	@echo "  make sim TEST_DIR=<folder_name> TEST=<name>    (Runs tests/<folder_name>/<name>.x)"
 	@echo "  make benchmark NAME=<name>                     (Compiles bmarks/<name>.c into tests/perf-bmarks/<name>.x)"
+	@echo "  make unit NAME=<name>                          (Runs every testbench in verif/unit_tests/, provide NAME to run single test)"
 	@echo "  make clean                                     (Deletes obj_dir, Sim, results, and wave outputs)"
 	@echo ""
 	@echo "Optional runtime arguments (append to sim / run / run-all, passed to top_tb as plusargs):"
