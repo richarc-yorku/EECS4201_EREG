@@ -3,6 +3,18 @@
 #define DATA_BASE 0x01010000u
 #define DATA ((volatile uint32_t *)DATA_BASE)
 
+int funct1(int a) {
+    return !(a & 8);
+}
+
+int funct2(int a) {
+    return (a == 1);
+}
+
+int funct3() {
+    return DATA[1];
+}
+
 int main(void) {
     for (int i = 0; i < 512; i++){
         if (funct1(i))
@@ -14,16 +26,4 @@ int main(void) {
         DATA[i] = DATA[i] + funct3();
     }
     return 1;
-}
-
-int funct1(int a) {
-    return !(a & 8);
-}
-
-int funct2(int a) {
-    return (a == 1);
-}
-
-int funct3() {
-    return DATA[1];
 }

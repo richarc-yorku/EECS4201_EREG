@@ -228,14 +228,14 @@ tb-%: $(SIM_DIR)
 # ==============================================================================
 # UNIT TESTS
 # ==============================================================================
-UNIT_TBS := $(if $(NAME),$(UNIT_DIR)/$(basename $(NAME)).sv,$(sort $(wildcard $(UNIT_DIR)/*.sv)))
+UNIT_TBS := $(if $(FILENAME),$(UNIT_DIR)/$(basename $(FILENAME)).sv,$(sort $(wildcard $(UNIT_DIR)/*.sv)))
 
 unit: $(SIM_DIR)
 	@if [ -z "$(UNIT_TBS)" ]; then \
 		echo "ERROR: no .sv testbenches found in $(UNIT_DIR)"; \
 		exit 1; \
 	fi
-	@if [ -n "$(NAME)" ] && [ ! -f "$(UNIT_TBS)" ]; then \
+	@if [ -n "$(FILENAME)" ] && [ ! -f "$(UNIT_TBS)" ]; then \
 		echo "ERROR: $(UNIT_TBS) does not exist"; \
 		exit 1; \
 	fi
@@ -279,33 +279,40 @@ unit: $(SIM_DIR)
 # ==============================================================================
 
 benchmark:
-	@if [ ! -f "$(BMARKS_DIR)/$(NAME).c" ]; then \
-		echo "ERROR: $(BMARKS_DIR)/$(NAME).c does not exist"; \
-		exit 1; \
-	fi
 	@if [ ! -f "$(LINKER_SCRIPT)" ]; then \
 		echo "ERROR: Linker script $(LINKER_SCRIPT) does not exist"; \
 		exit 1; \
 	fi
 	@set -e; \
+	if [ -z "$(FILENAME)" ]; then \
+		SRCS=$$(find "$(BMARKS_DIR)" -type f -name '*.c' | sort); \
+	elif [ -f "$(BMARKS_DIR)/$(patsubst %.c,%,$(FILENAME)).c" ]; then \
+		SRCS="$(BMARKS_DIR)/$(patsubst %.c,%,$(FILENAME)).c"; \
+	else \
+		echo "ERROR: $(BMARKS_DIR)/$(patsubst %.c,%,$(FILENAME)).c does not exist"; \
+		exit 1; \
+	fi; \
 	TMP_DIR=$$(mktemp -d); \
 	trap 'rm -rf "$$TMP_DIR"' EXIT; \
-	echo "Compiling benchmark: $(NAME)"; \
-	$(RISCV_CC) -O0 -march=rv32i -mabi=ilp32 -mno-relax \
-		-ffreestanding -nostdlib -nostartfiles \
-		-T "$(LINKER_SCRIPT)" \
-		"$(BMARKS_DIR)/$(NAME).c" \
-		-o "$$TMP_DIR/$(NAME).elf"; \
-	echo "Converting ELF to binary..."; \
-	$(RISCV_OBJCOPY) -O binary \
-		"$$TMP_DIR/$(NAME).elf" \
-		"$$TMP_DIR/$(NAME).bin"; \
-	echo "Converting binary to RV32I hex words..."; \
-	od -An -v -tx4 -w4 "$$TMP_DIR/$(NAME).bin" | tr -d ' ' \
-		> "$$TMP_DIR/$(NAME).x"; \
-	mkdir -p "$(PERF_BMARKS_DIR)"; \
-	mv "$$TMP_DIR/$(NAME).x" "$(PERF_BMARKS_DIR)/$(NAME).x"; \
-	echo "Benchmark created: $(PERF_BMARKS_DIR)/$(NAME).x"
+	for SRC in $$SRCS; do \
+		REL=$${SRC#$(BMARKS_DIR)/}; \
+		REL=$${REL%.c}; \
+		OUT="$(PERF_BMARKS_DIR)/$$REL.x"; \
+		echo "Compiling benchmark: $$REL"; \
+		$(RISCV_CC) -O0 -march=rv32i -mabi=ilp32 -mno-relax \
+			-ffreestanding -nostdlib -nostartfiles \
+			-T "$(LINKER_SCRIPT)" \
+			"$$SRC" \
+			-o "$$TMP_DIR/bench.elf"; \
+		$(RISCV_OBJCOPY) -O binary \
+			"$$TMP_DIR/bench.elf" \
+			"$$TMP_DIR/bench.bin"; \
+		od -An -v -tx4 -w4 "$$TMP_DIR/bench.bin" | tr -d ' ' \
+			> "$$TMP_DIR/bench.x"; \
+		mkdir -p "$$(dirname "$$OUT")"; \
+		mv "$$TMP_DIR/bench.x" "$$OUT"; \
+		echo "Benchmark created: $$OUT"; \
+	done
 
 clean:
 	@echo "Cleaning artifacts..."
@@ -321,8 +328,8 @@ help:
 	@echo "  make run-all                                   (Alias for make sim-all if TEST_DIR is omitted)"
 	@echo "  make sim TEST_DIR=<folder_name>                (Runs ALL .x files in tests/<folder_name>/)"
 	@echo "  make sim TEST_DIR=<folder_name> TEST=<name>    (Runs tests/<folder_name>/<name>.x)"
-	@echo "  make benchmark NAME=<name>                     (Compiles bmarks/<name>.c into tests/perf-bmarks/<name>.x)"
-	@echo "  make unit NAME=<name>                          (Runs every testbench in verif/unit_tests/, provide NAME to run single test)"
+	@echo "  make benchmark FILENAME=<name>                 (Compiles c files in bmarks into tests/perf-bmarks/<name>.x, provide <name>.c to compile single file)"
+	@echo "  make unit FILENAME=<name>                      (Runs every testbench in verif/unit_tests/, provide <name>.sv to run single test)"
 	@echo "  make clean                                     (Deletes obj_dir, Sim, results, and wave outputs)"
 	@echo ""
 	@echo "Optional runtime arguments (append to sim / run / run-all, passed to top_tb as plusargs):"
