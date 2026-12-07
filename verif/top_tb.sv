@@ -143,7 +143,7 @@ initial begin
          else if (hut.stall) begin
             stalls++;
          end
-         if (hut.wb_wb1.pc_i != '0) begin
+         if (hut.wb_wb1.pc_i != '0 && hut.wb_insn != '0) begin
             insn_exe++;
          end
       end
@@ -152,7 +152,7 @@ initial begin
    function automatic void print_metrics();
 
       // Calculate CPI after cycle sync
-      if ((total_cycles - stalls - squashes) > 0) begin
+      if (insn_exe > 0) begin
          cpi = real'(total_cycles) / real'(insn_exe);
       end else begin
          cpi = 0.0;
