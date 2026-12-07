@@ -13,7 +13,7 @@
  *
  * Outputs:
  * 1) f_target			(F)
- * 2) f_valid			(F)
+ * 2) f_valid (flag bit)(F)
  * 
  * Notes: 
  *  - mispredicted branches + jump explode the stack

@@ -153,10 +153,10 @@ module btb #(
 					mem[x_set][i].age <= 1'b0;
 			mem[x_set][update_way].age <= 1'b1;
 			
+			mem[x_set][update_way].target <= x_brtarget; // tenative jalr support
 			if (replace) begin
 				mem[x_set][update_way].valid <= 1'b1;
 				mem[x_set][update_way].tag <= x_tag;
-				mem[x_set][update_way].target <= x_brtarget;
 			end
 		end
 	end
