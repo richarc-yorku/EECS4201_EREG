@@ -1,28 +1,29 @@
 patterns tests how the branch-predictor handles specific scenarios
+does not require data
 
-branchFreq
-	can the bp remembermultiple branches with differing frequency within a loop
+Fibonacci
+	basic control flow test
+
+random
+	pseudo-random LFSR branch test
+	should be 50% accurate (no pattern)
+
+takenNotTaken
+	switches between always-taken -> always-not-taken
+	ensures basic memory of taken/not-taken
 
 flipFlop & flipFlopLong
 	history between branch events, taken toggles every loop / 1-out-of-8 events taken
 
-infLoop
-	ensures basic memory of taken/not-taken
-	switches once between always-taken -> always-not-taken
+branchFreq
+	can the bp handle multiple branches with differing frequency within a loop
 
 nest & nestBig
-	tests if bp can independantly remember the behavior of multiple loops
-	nested branches: 128-4 / 32-16
+	tests if bp can handle the behavior of multiple loops
+	nested branches of length: 128-4 / 32-16
 
 conditionalNest
 	can the bp handle a decision with multiple dependant parameters
 
 jump
 	jalr tests with function calls
-
-random
-	pseudo-random LFSR branch test
-	should be 50% accurate (no pattern)
-
-Fibonacci
-	basic control flow test

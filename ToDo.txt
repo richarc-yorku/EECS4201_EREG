@@ -4,3 +4,4 @@ GOALS
 
 General
 	CPI benchmarks
+	finish integrating branch predictor

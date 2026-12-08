@@ -66,7 +66,7 @@ module top_tb;
    logic [`DWIDTH-1:0] first_test_register, second_test_register;
 
    assign first_test_register  = hut.register_file1.x[1];
-   assign second_test_register = hut.register_file1.x[15];
+   assign second_test_register = hut.register_file1.x[10];
 
    // Latency counters to delay checks until instructions reach Writeback
    int ecall_delay_cnt    = 0;
@@ -88,7 +88,7 @@ module top_tb;
       end
 
       // --- RET PROGRAM TRIGGER & DELAY ---
-      if (hut.wb_pc != 0 && hut.wb_insn == 32'h00008067) begin
+      if (hut.wb_wb1.pc_i != '0 && hut.wb_insn == 32'h00008067 && first_test_register == 0) begin
 		 $display("========== Simulation Completed! ==========");
          if (second_test_register != 0) begin
             $display("Test Passed with result = %d", second_test_register);

@@ -1,3 +1,7 @@
-searches expect 512 words of data sorted from low -> high
-bubblesort expects 128 words of data (make sure to set TIMEOUT >= 300_000)
-recursiveTree expects words in 3-word sections: <value><left addr><right addr>, addr should be -1 when no child exists
+patterns require no data
+searches expect 2048 words of sorted data containing at least one 0xDEADBEEF
+bubblesorts expect 128 words of data
+tree expect 1024 sets of 3 word pairs
+
+each test outputs 1 when successfully run; if a test does not return 1, woe upon ye for thine core has failed
+more information can be found within each folder

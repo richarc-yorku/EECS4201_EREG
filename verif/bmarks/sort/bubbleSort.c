@@ -2,7 +2,7 @@
 
 #define DATA_BASE 0x01010000u
 #define DATA ((volatile uint32_t *)DATA_BASE)
-#define DATA_SIZE 128
+#define DATA_SIZE 256
 
 int main(void) {
     for (int i = 0; i < DATA_SIZE - 1; i++) {
@@ -14,5 +14,11 @@ int main(void) {
             }
         }
     }
+	
+	for (int i = 0; i < DATA_SIZE - 1; i++) {
+		if (DATA[i] > DATA[i+1]) {
+			return 0;
+		}
+	}
     return 1;
 }

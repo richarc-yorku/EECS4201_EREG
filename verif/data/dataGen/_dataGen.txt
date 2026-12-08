@@ -1,4 +1,9 @@
 random <x>
 	generates <x> words of 32 bit hex data
+sort<x>
+	sorts <x>.x and creates the file <x>_s.x
 tree <x>
-	generates a tree of <x> 3-word nodes: <value><left><right>, first address is 01010000 and null address is -1
+	turns the values within <x>.x into a tree of 3-word nodes: <value><left><right>, first address is 01010000 and null address is -1
+
+create data with random then feed into sort or tree
+for search, make sure to insert 0xDEADBEEF somewhere

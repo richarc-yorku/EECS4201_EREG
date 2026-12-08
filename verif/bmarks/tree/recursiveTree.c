@@ -2,7 +2,7 @@
 
 #define DATA_BASE 0x01010000u
 #define DATA ((volatile uint32_t *)DATA_BASE)
-#define DATA_SIZE 128
+#define DATA_SIZE 1024
 
 int count = DATA_SIZE;
 

@@ -1,0 +1,1 @@
+searches expect DATA_SIZE (2048) words sorted from high to low with at least one value: TARGET (0xDEADBEEF)

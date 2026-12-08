@@ -299,8 +299,8 @@ benchmark:
 		REL=$${REL%.c}; \
 		OUT="$(PERF_BMARKS_DIR)/$$REL.x"; \
 		echo "Compiling benchmark: $$REL"; \
-		$(RISCV_CC) -O0 -march=rv32i -mabi=ilp32 -mno-relax \
-			-ffreestanding -nostdlib -nostartfiles \
+		$(RISCV_CC) -O1 -march=rv32i -mabi=ilp32 -mno-relax \
+			-ffreestanding -nostdlib -nostartfiles -ffunction-sections\
 			-T "$(LINKER_SCRIPT)" \
 			"$$SRC" \
 			-o "$$TMP_DIR/bench.elf"; \
