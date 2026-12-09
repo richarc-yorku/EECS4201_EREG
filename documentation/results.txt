@@ -23,7 +23,7 @@ bubbleSort__sort          2026-12-09 06:27:09 PASS   379404   32895   33407     
 recursiveTree__tree       2026-12-09 06:30:16 PASS   57369    0       5124      1.22   4098
 
 
-BASIC BRANCH PREDICTOR
+BIAS BRANCH PREDICTOR (BTB)
 ---------------------------------------------------------------------------------------------------
 Test Name:                Date/Time:          Result: Cycles:  Stalls: Squashed: CPI:   Branches: Jumps:    Accuracy: 
 ---------------------------------------------------------------------------------------------------
@@ -48,3 +48,55 @@ bubbleSort__sort          2026-12-09 10:06:33 PASS   332318   32895   9864      
 recursiveTree__tree       2026-12-09 10:07:03 PASS   47135    0       7         1.00   4098      0         99.95     
 
 TESTING BTB VALUES => results in minimal change unless extremely limited (2sx2w), need a bigger program to exercise difference
+
+GSHARE (non-speculative) GHSR BRANCH PREDICTOR (GHSR => BTB)
+*suffers on smaller programs <~1000 cycles
+---------------------------------------------------------------------------------------------------
+Test Name:                Date/Time:          Result: Cycles:  Stalls: Squashed: CPI:   Branches: Jumps:    Accuracy: 
+---------------------------------------------------------------------------------------------------
+Fibonacci                 2026-12-09 12:23:50 PASS   276      0       8         1.07   128       0         94.53     *
+branchFreq                2026-12-09 12:24:03 PASS   5826     329     218       1.15   3035      2         92.85     
+conditionalNest           2026-12-09 12:24:15 PASS   5525     512     71        1.13   1280      257       94.53     
+flipFlop                  2026-12-09 12:24:27 PASS   2447     256     4         1.12   512       129       99.41     
+flipFlopLong              2026-12-09 12:24:29 PASS   5011     512     70        1.15   1024      257       93.26     
+jump                      2026-12-09 12:24:42 PASS   8089     769     199       1.17   1535      2         87.10     
+nest                      2026-12-09 12:24:54 PASS   3735     512     8         1.17   640       129       98.91     
+nestBig                   2026-12-09 12:24:56 PASS   3325     512     43        1.22   544       33        92.28     
+random                    2026-12-09 12:25:08 PASS   5013     256     137       1.12   512       121       73.44     
+takenNotTaken             2026-12-09 12:25:19 PASS   1808     128     5         1.08   384       129       98.96     
+test                      2026-12-09 12:25:31 PASS   3017     0       74        1.05   1020      204       92.84     
+BubbleSort                2026-12-09 12:25:42 PASS   1825     367     43        1.33   88        13        52.27     
+CheckVowel                2026-12-09 12:25:54 PASS   1350     23      24        1.06   205       4         88.78     *
+SumArray                  2026-12-09 12:26:04 PASS   372      50      12        1.26   23        5         52.17     *
+fact-short                2026-12-09 12:26:15 PASS   923      140     27        1.27   64        52        59.38     
+gcd                       2026-12-09 12:26:26 PASS   505      102     13        1.35   65        19        81.54     *
+
+linearSearch__search      2026-12-09 12:26:50 PASS   9002     1797    6         1.25   3593      0         99.86     
+bubbleSort__sort          2026-12-09 12:29:05 PASS   335672   32895   11541     1.20   66300     16260     82.59     
+recursiveTree__tree       2026-12-09 12:31:31 PASS   47137    0       8         1.00   4098      0         99.93     
+
+GSHARE (speculative) GHSR BRANCH PREDICTOR (GHSR => BTB)
+*sensitive to gshare size, increasing (or decreasing) results in changes to values
+---------------------------------------------------------------------------------------------------
+Test Name:                Date/Time:          Result: Cycles:  Stalls: Squashed: CPI:   Branches: Jumps:    Accuracy: 
+---------------------------------------------------------------------------------------------------
+Fibonacci                 2026-12-09 12:51:31 PASS   276      0       8         1.07   128       0         94.53     
+branchFreq                2026-12-09 12:51:45 PASS   5830     329     220       1.15   3035      2         92.78     *-0
+conditionalNest           2026-12-09 12:51:58 PASS   5651     512     134       1.16   1280      257       89.61     *-5
+flipFlop                  2026-12-09 12:52:10 PASS   2447     256     4         1.12   512       129       99.41     
+flipFlopLong              2026-12-09 12:52:12 PASS   5071     512     100       1.16   1024      257       90.33     *-3
+jump                      2026-12-09 12:52:27 PASS   7901     769     105       1.14   1535      2         93.22     *+6
+nest                      2026-12-09 12:52:40 PASS   3735     512     8         1.17   640       129       98.91     
+nestBig                   2026-12-09 12:52:42 PASS   3325     512     43        1.22   544       33        92.28     
+random                    2026-12-09 12:52:55 PASS   5013     256     137       1.12   512       121       73.44     
+takenNotTaken             2026-12-09 12:53:06 PASS   1808     128     5         1.08   384       129       98.96     
+test                      2026-12-09 12:53:18 PASS   3059     0       95        1.07   1020      204       90.78     *-2
+BubbleSort                2026-12-09 12:53:30 PASS   1825     367     43        1.33   88        13        52.27     
+CheckVowel                2026-12-09 12:53:41 PASS   1350     23      24        1.06   205       4         88.78     
+SumArray                  2026-12-09 12:53:52 PASS   372      50      12        1.26   23        5         52.17     
+fact-short                2026-12-09 12:54:03 PASS   923      140     27        1.27   64        52        59.38     
+gcd                       2026-12-09 12:54:14 PASS   505      102     13        1.35   65        19        81.54     
+binarySearch__search      2026-12-09 12:54:25 PASS   134      11      6         1.23   31        5         83.87     
+linearSearch__search      2026-12-09 12:54:40 PASS   9000     1797    5         1.25   3593      0         99.89     *+0
+bubbleSort__sort          2026-12-09 12:57:40 PASS   338116   32895   12763     1.21   66300     16260     80.75     *-2
+recursiveTree__tree       2026-12-09 12:58:40 PASS   47137    0       8         1.00   4098      0         99.93     

@@ -23,10 +23,10 @@ module rv_core #(
     logic [12:0] ctrl_reg [3];
 
     // Global history width must equal the BHT index width (see branch_logic_control).
-    localparam int BHT_ENTRIES = 32;
+    localparam int BHT_ENTRIES = 512;
     localparam int GHIST_W = $clog2(BHT_ENTRIES);
     localparam int LHT_ENTRIES = 32;
-    // BHT indexed by local history (LHT). 0: indexed by global history (GHSR).
+    // 1: BHT indexed by local history (LHT). 0: indexed by global history (GHSR).
     localparam bit USE_LOCAL_HISTORY = 1'b0;
 
     // ---------- FETCH STAGE ----------- //
@@ -333,6 +333,7 @@ module rv_core #(
         .prediction_target(fetch_prediction_target),
         .fetch_ghist(fetch_ghist),
         .fetch_lhist(fetch_lhist),
+        .fetch_accept(!stall && !flush),
         .execute_PC(e_pc),
         .execute_opcode(e_opcode),
         .executeFunct3(e_funct3),

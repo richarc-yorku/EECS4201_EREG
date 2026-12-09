@@ -15,8 +15,10 @@
  *   - Other JALR instructions use the BTB.
  *
  * Execute resolution:
- *   - Conditional branches shift GHSR and train the BHT entry
- *     they were predicted from (PC XOR the history snapshot).
+ *   - Fetch: an accepted conditional branch shifts GHSR speculatively with its
+ *     predicted direction. Execute: a redirect restores GHSR from the
+ *     checkpoint. Conditional branches train the BHT entry they were
+ *     predicted from (PC XOR the history checkpoint). LHT is non-speculative.
  *   - Taken branches and jumps update the BTB.
  *   - Calls/returns update the RAS.
  *   - A redirect is generated only when the execute-stage result differs
@@ -58,15 +60,19 @@ module ghsr #(
 )(
     input  logic clock,
     input  logic reset,
-    input  logic update_enable,
-    input  logic update_taken,
+    input  logic shift_enable,      // speculative shift at fetch
+    input  logic shift_taken,
+    input  logic restore_enable,    // repair on execute redirect (wins over shift)
+    input  logic [N-1:0] restore_history,
     output logic [N-1:0] history
 );
     always_ff @(posedge clock or posedge reset) begin
         if (reset)
             history <= '0;
-        else if (update_enable)
-            history <= (history << 1) | N'(update_taken);
+        else if (restore_enable)
+            history <= restore_history;
+        else if (shift_enable)
+            history <= (history << 1) | N'(shift_taken);
     end
 endmodule : ghsr
 
@@ -350,8 +356,8 @@ module branch_logic_control #(
 	parameter int HISTORY_LENGTH = $clog2(BHT_ENTRIES),
     parameter int LHT_ENTRIES = 32,
     parameter bit USE_LOCAL_HISTORY = 1'b1,
-    parameter int BTB_SETS = 4,
-    parameter int BTB_WAYS = 4,
+    parameter int BTB_SETS = 8,
+    parameter int BTB_WAYS = 8,
     parameter int BTB_ENTRIES = BTB_SETS * BTB_WAYS,
     parameter int RAS_ENTRIES = 64
 )(
@@ -361,6 +367,8 @@ module branch_logic_control #(
     // Fetch-stage lookup
     input logic [AWIDTH-1:0] fetch_PC,
     input logic [DWIDTH-1:0] fetch_instruct,
+    // High when the fetched instruction moves into D this cycle (!stall && !flush).
+    input  logic fetch_accept,
     output logic predict_taken,
     output logic [AWIDTH-1:0] prediction_target,
 	// GHSR & LHT snapshot for this fetch lookup
@@ -457,8 +465,8 @@ module branch_logic_control #(
     assign update_his = execute_val && conditional_branch_yn;
     assign update_btb = execute_val && (jal_yn || jalr_yn || (conditional_branch_yn && actual_taken));
 
-    // Global history (GHSR): shifts on every conditional branch resolved in X.
-    // Its live value indexes the BHT at fetch; fetch_ghist exports it down the pipe.
+    // Global history (GHSR): speculative. Live value indexes the BHT at fetch;
+    // fetch_ghist is the checkpoint (value before this instruction's own shift).
     assign fetch_ghist = ghist;
 
     // Local history (LHT): fetch reads the entry for fetch_PC; execute updates
@@ -485,11 +493,27 @@ module branch_logic_control #(
     assign bht_predict_hist = USE_LOCAL_HISTORY ? lhist : ghist;
     assign bht_update_hist  = USE_LOCAL_HISTORY ? execute_lhist : execute_ghist;
 
+    // ---------- Speculative GHSR control ----------
+    // Shift at fetch for each conditional branch that moves into D, using the
+    // predicted direction. Suppressed on an execute redirect (wrong-path fetch).
+    logic fetch_cond_branch;
+    logic ghsr_shift;
+    logic [HISTORY_LENGTH-1:0] ghsr_restore;
+
+    assign fetch_cond_branch = (fetch_instruct[6:0] == `B_TYPE);
+    assign ghsr_shift = fetch_accept && !redirect && fetch_cond_branch;
+    // Restore from the redirecting instruction's checkpoint. A conditional branch
+    // re-applies its resolved outcome; JAL/JALR leave history unchanged.
+    assign ghsr_restore = conditional_branch_yn ? {execute_ghist[HISTORY_LENGTH-2:0], actual_taken}
+                                                : execute_ghist;
+
     ghsr #(.N(HISTORY_LENGTH)) global_hist (
         .clock(clk),
         .reset(rst),
-        .update_enable(update_his),
-        .update_taken(actual_taken),
+        .shift_enable(ghsr_shift),
+        .shift_taken(predict_taken),
+        .restore_enable(redirect),
+        .restore_history(ghsr_restore),
         .history(ghist)
     );
 
