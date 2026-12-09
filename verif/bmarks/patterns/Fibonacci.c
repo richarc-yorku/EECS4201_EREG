@@ -6,7 +6,7 @@
 int main(void) {
     int a = 0, b = 1;
 
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < 128; i++) {
         int temp = a+b;
         a = b;
         b = temp;
