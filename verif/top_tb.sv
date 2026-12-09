@@ -177,13 +177,10 @@ initial begin
       $display("Stalls       : %0d", stalls);
       $display("Squashes     : %0d", squashes);
       $display("Final CPI    : %0.2f", cpi);
-	  $display("Branch predictor: %0d conditional branches resolved", branches);
-	  $display("  hybrid:     %0d mispredicts, %0.2f%% accuracy",
-			         bp_act_m, 100.0 * (branches - bp_act_m) / branches);
-	  $display("  correlated: %0d mispredicts, %0.2f%% accuracy",
-			         bp_corr_m, 100.0 * (branches - bp_corr_m) / branches);
-	  $display("  simple:     %0d mispredicts, %0.2f%% accuracy",
-			         bp_simp_m, 100.0 * (branches - bp_simp_m) / branches);
+	  $display("Branches     : %0d", branches);
+	  $display("Hybrid acc   : %0.2f%%", 100.0 * (branches - bp_act_m) / branches);
+	  $display("Correlate acc: %0.2f%%", 100.0 * (branches - bp_corr_m) / branches);
+	  $display("Simple acc   : %0.2f%%", 100.0 * (branches - bp_simp_m) / branches);
       $display("===========================================\n");
    endfunction
 

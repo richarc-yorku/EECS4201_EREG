@@ -5,3 +5,5 @@ GOALS
 General
 	CPI benchmarks
 	finish integrating branch predictor
+	tournament predictor
+	re-write documentation
