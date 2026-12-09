@@ -302,9 +302,9 @@ module branch_logic_control #(
     parameter int DWIDTH = 32,
     parameter int BHT_ENTRIES = 32,
 	parameter int HISTORY_LENGTH = $clog2(BHT_ENTRIES),
-    parameter int BTB_ENTRIES = 64,
-    parameter int BTB_SETS = 16,
+    parameter int BTB_SETS = 4,
     parameter int BTB_WAYS = 4,
+    parameter int BTB_ENTRIES = BTB_SETS * BTB_WAYS,
     parameter int RAS_ENTRIES = 64
 )(
     input logic clk,
