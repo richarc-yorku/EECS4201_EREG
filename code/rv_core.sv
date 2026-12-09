@@ -20,7 +20,7 @@ module rv_core #(
 );
 
 	logic [12:0] ctrl_reg [3];
-
+	
     // ---------- FETCH STAGE ----------- //
     // fetch signals
     logic [AWIDTH-1:0] f_pc, pc;
@@ -409,6 +409,58 @@ module rv_core #(
       .imm_i(wb_imm),
       .writeback_data_o(wb_data)
     );
+	
+	// -------- BRANCH PREDICTOR -------- //
+	localparam int BP_ENTRIES = 32;
+	localparam int BP_HW      = $clog2(BP_ENTRIES);
+	
+	typedef struct packed {
+		logic 			  taken;
+		logic 			  corr;
+		logic 			  simp;
+		logic [BP_HW-1:0] hist;
+	} bp_meta_t;
+	
+	bp_meta_t bp_f;
+	bp_meta_t bp_d;
+	bp_meta_t bp_x;
+	
+	logic			  bp_taken, bp_corr, bp_simp;
+	logic [BP_HW-1:0] bp_hist;
+	
+	hybrid_bp #(
+        .AWIDTH(AWIDTH),
+        .ENTRIES(BP_ENTRIES)
+    ) u_hybrid_bp (
+        .clk(clk),
+        .rst(reset),
+		// prediction at fetch
+        .fetch_pc_i(pc),
+        .pred_taken_o(bp_taken),
+        .pred_hist_o(bp_hist),
+        .pred_corr_o(bp_corr),
+        .pred_simp_o(bp_simp),
+		// resolution at execute
+        .resolve_en_i(e_opcode == `B_TYPE),
+        .resolve_pc_i(e_pc),
+        .resolve_taken_i(e_brtaken),
+        .resolve_hist_i(bp_x.hist),
+        .resolve_corr_i(bp_x.corr),
+		.resolve_simp_i(bp_x.simp)
+	);
+	
+	assign bp_f = {bp_taken, bp_corr, bp_simp, bp_hist};
+	
+	// same rules as d_pc: zero on flush, hold on stall
+	always_ff @(posedge clk) begin
+		if (reset || flush) bp_d <= '0;
+		else if (!stall)	bp_d <= bp_f;
+	end
+	// same rules as e_pc: always pass
+	always_ff @(posedge clk) begin
+		if (reset) bp_x <= '0;
+		else	   bp_x <= bp_d;
+	end
 
     // This is to get yosys to synthesize the design
     assign busy = (c_regwren || c_memren || c_memwren);

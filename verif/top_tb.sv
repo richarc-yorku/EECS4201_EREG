@@ -116,6 +116,11 @@ module top_tb;
    int stalls = 0;
    int squashes = 0;
    real cpi = 0.0;
+   
+   int bp_corr_m = 0;
+   int bp_simp_m = 0;
+   int bp_act_m  = 0;
+   int branches  = 0;
 
    `ifdef HAS_STALL_SIGNAL
       `define GET_STALL (hut.stall)
@@ -146,6 +151,13 @@ initial begin
          if (hut.wb_wb1.pc_i != '0 && hut.wb_insn != '0) begin
             insn_exe++;
          end
+		 
+		 if (hut.e_opcode == `B_TYPE) begin
+			 branches++;
+			 if (hut.bp_x.corr  != hut.e_brtaken) bp_corr_m++;
+			 if (hut.bp_x.simp  != hut.e_brtaken) bp_simp_m++;
+			 if (hut.bp_x.taken != hut.e_brtaken) bp_act_m++;
+		 end
       end
    end
 
@@ -165,6 +177,13 @@ initial begin
       $display("Stalls       : %0d", stalls);
       $display("Squashes     : %0d", squashes);
       $display("Final CPI    : %0.2f", cpi);
+	  $display("Branch predictor: %0d conditional branches resolved", branches);
+	  $display("  hybrid:     %0d mispredicts, %0.2f%% accuracy",
+			         bp_act_m, 100.0 * (branches - bp_act_m) / branches);
+	  $display("  correlated: %0d mispredicts, %0.2f%% accuracy",
+			         bp_corr_m, 100.0 * (branches - bp_corr_m) / branches);
+	  $display("  simple:     %0d mispredicts, %0.2f%% accuracy",
+			         bp_simp_m, 100.0 * (branches - bp_simp_m) / branches);
       $display("===========================================\n");
    endfunction
 
