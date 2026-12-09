@@ -7,35 +7,41 @@
  * 1) clk
  * 2) reset signal
  */
+//==
 
 `include "constants.svh"
 
 module rv_core #(
-  parameter int AWIDTH = 32,
-  parameter int DWIDTH = 32
+    parameter int AWIDTH = 32,
+    parameter int DWIDTH = 32
 )(
-  input logic clk,
-  input logic reset,
-  output logic busy
+    input logic clk,
+    input logic reset,
+    output logic busy
 );
 
-	logic [12:0] ctrl_reg [3];
+    logic [12:0] ctrl_reg [3];
 
     // ---------- FETCH STAGE ----------- //
-    // fetch signals
     logic [AWIDTH-1:0] f_pc, pc;
     logic [DWIDTH-1:0] f_insn;
     logic pc_en;
     logic stall, flush;
-	logic jump_branch;
-	
-	// jump/branch determination => next pc
-	assign jump_branch = e_pcsel || e_brtaken;
-	assign f_pc = jump_branch ? {e_res[AWIDTH-1:1], 1'b0} : pc;
+    logic jump_branch;
+    logic execute_redirect;
+    logic [AWIDTH-1:0] execute_redirect_target;
+    logic fetch_prediction_taken;
+    logic [AWIDTH-1:0] fetch_prediction_target;
+
+    // Predicted redirects happen in Fetch without flushing.
+    // Execute redirects correct mispredictions and flush younger instructions.
+    assign jump_branch = execute_redirect || fetch_prediction_taken;
+    assign f_pc = execute_redirect ? execute_redirect_target :
+                  (fetch_prediction_taken ? fetch_prediction_target : pc);
 
     stall_flush_logic stall_flush (
-		.hazard_i(load_use_hazard),
-        .br_jump_i(jump_branch),
+        .hazard_i(load_use_hazard),
+        .br_jump_i(execute_redirect),
         .pc_en_o(pc_en),
         .stall_o(stall),
         .flush_o(flush)
@@ -55,23 +61,28 @@ module rv_core #(
         .insn_o()
     );
 
-	// ----- F/D PIPELINE REGISTER ------ //
+    // ----- F/D PIPELINE REGISTER ------ //
     logic [DWIDTH-1:0] d_insn;
     logic [AWIDTH-1:0] d_pc;
-	
-	always_ff @(posedge clk) begin
+    logic d_prediction_taken;
+    logic [AWIDTH-1:0] d_prediction_target;
+
+    always_ff @(posedge clk) begin
         if (reset || flush) begin
             d_insn <= `NOP;
-            d_pc   <= '0;
+            d_pc <= '0;
+            d_prediction_taken <= 1'b0;
+            d_prediction_target <= '0;
         end
         else if (!stall) begin
             d_insn <= f_insn;
-            d_pc   <= pc;
+            d_pc <= pc;
+            d_prediction_taken <= fetch_prediction_taken;
+            d_prediction_target <= fetch_prediction_target;
         end
     end
 
     // ---------- DECODE STAGE ---------- //
-    // decode signals
     logic [6:0] d_opcode;
     logic [4:0] d_rd;
     logic [4:0] d_rs1;
@@ -101,8 +112,8 @@ module rv_core #(
         .imm_o(d_imm)
     );
 
-    // immediate generator signals
-    logic [DWIDTH - 1:0] igen_imm;
+    // Immediate generator signals
+    logic [DWIDTH-1:0] igen_imm;
     assign d_imm = igen_imm;
     assign d_shamt = igen_imm[4:0];
 
@@ -124,7 +135,7 @@ module rv_core #(
     wire c_memwren;
     wire [1:0] c_wbsel;
     wire [3:0] c_alusel;
-    
+
     control #(
         .DWIDTH(32)
     ) control1 (
@@ -142,104 +153,102 @@ module rv_core #(
         .wbsel_o(c_wbsel),
         .alusel_o(c_alusel)
     );
-	
-	logic [12:0] d_ctrl_bus;
-    assign d_ctrl_bus[`PCSEL]	= c_pcsel;
-    assign d_ctrl_bus[`IMMSEL]	= c_immsel;
-    assign d_ctrl_bus[`REGWREN]	= c_regwren;
-    assign d_ctrl_bus[`RS1SEL]	= c_rs1sel;
-    assign d_ctrl_bus[`RS2SEL]	= c_rs2sel;
-    assign d_ctrl_bus[`MEMREN]	= c_memren;
-    assign d_ctrl_bus[`MEMWREN]	= c_memwren;
-    assign d_ctrl_bus[`WBSEL]	= c_wbsel;
-    assign d_ctrl_bus[`ALUSEL]	= c_alusel;
-	
-	// ---------- REGISTER FILE ------- //
-	// register file signals
-    logic [DWIDTH - 1:0] r_rs1data, r_rs2data;
-	
-    // Register file instantiation
+
+    logic [12:0] d_ctrl_bus;
+
+    assign d_ctrl_bus[`PCSEL] = c_pcsel;
+    assign d_ctrl_bus[`IMMSEL] = c_immsel;
+    assign d_ctrl_bus[`REGWREN] = c_regwren;
+    assign d_ctrl_bus[`RS1SEL] = c_rs1sel;
+    assign d_ctrl_bus[`RS2SEL] = c_rs2sel;
+    assign d_ctrl_bus[`MEMREN] = c_memren;
+    assign d_ctrl_bus[`MEMWREN] = c_memwren;
+    assign d_ctrl_bus[`WBSEL] = c_wbsel;
+    assign d_ctrl_bus[`ALUSEL] = c_alusel;
+
+    // ---------- REGISTER FILE ------- //
+    logic [DWIDTH-1:0] r_rs1data, r_rs2data;
+
     register_file #(
-      .DWIDTH(DWIDTH)
+        .DWIDTH(DWIDTH)
     ) register_file1 (
-      .clk(clk),
-      .rst(reset),
-      .rs1_i(d_rs1),
-      .rs2_i(d_rs2),
-      .rd_i(wb_rd),
-      .datawb_i(wb_data),
-      .regwren_i(wb_regwren),
-      .rs1data_o(r_rs1data),
-      .rs2data_o(r_rs2data)
+        .clk(clk),
+        .rst(reset),
+        .rs1_i(d_rs1),
+        .rs2_i(d_rs2),
+        .rd_i(wb_rd),
+        .datawb_i(wb_data),
+        .regwren_i(wb_regwren),
+        .rs1data_o(r_rs1data),
+        .rs2data_o(r_rs2data)
     );
-	
-	// ----- D/X PIPELINE REGISTER ------ //
-	logic [AWIDTH-1:0]	e_pc;
-	logic [4:0]			e_rd;
-	logic [4:0]			e_rs1;
-	logic [4:0]			e_rs2;
-    logic [DWIDTH-1:0]	e_rs1data;
-    logic [DWIDTH-1:0]	e_rs2data;
-    logic [DWIDTH-1:0]	e_imm;
-    logic [2:0]			e_funct3;
-    logic [6:0]			e_funct7;
-    logic [6:0]			e_opcode;
-	// testing var
-	logic [DWIDTH-1:0]	e_insn;
-	
-	always_ff @(posedge clk) begin
+
+    // ----- D/X PIPELINE REGISTER ------ //
+    logic [AWIDTH-1:0] e_pc;
+    logic [4:0] e_rd;
+    logic [4:0] e_rs1;
+    logic [4:0] e_rs2;
+    logic [DWIDTH-1:0] e_rs1data;
+    logic [DWIDTH-1:0] e_rs2data;
+    logic [DWIDTH-1:0] e_imm;
+    logic e_prediction_taken;
+    logic [AWIDTH-1:0] e_prediction_target;
+    logic [2:0] e_funct3;
+    logic [6:0] e_opcode;
+    logic [DWIDTH-1:0] e_insn;
+
+    always_ff @(posedge clk) begin
         if (reset) begin
-            ctrl_reg[0]	<= '0;
-			e_rd		<= '0;
-            e_pc		<= '0;
-            e_rs1		<= '0;
-            e_rs2		<= '0;
-            e_rs1data	<= '0;
-            e_rs2data	<= '0;
-            e_imm		<= '0;
-            e_funct3	<= '0;
-            e_funct7	<= '0;
-            e_opcode	<= '0;
+            ctrl_reg[0] <= '0;
+            e_rd <= '0;
+            e_pc <= '0;
+            e_rs1 <= '0;
+            e_rs2 <= '0;
+            e_rs1data <= '0;
+            e_rs2data <= '0;
+            e_imm <= '0;
+            e_prediction_taken <= 1'b0;
+            e_prediction_target <= '0;
+            e_funct3 <= '0;
+            e_opcode <= '0;
         end
         else begin
-            // Squash the instruction currently in D as it moves into X.
-            ctrl_reg[0]	<= (flush || stall) ? '0 : d_ctrl_bus;
-            e_pc		<= d_pc;
-			e_rd		<= d_rd;
-			e_rs1		<= d_rs1;
-			e_rs2		<= d_rs2;
-            e_rs1data	<= r_rs1data;
-            e_rs2data	<= r_rs2data;
-            e_imm		<= d_imm;
-            e_funct3	<= d_funct3;
-            e_funct7	<= d_funct7;
-            e_opcode	<= (flush || stall) ? '0 : d_opcode;
-			// testing var
-			e_insn		<= (flush || stall) ? '0 : d_insn;
+            ctrl_reg[0] <= (flush || stall) ? '0 : d_ctrl_bus;
+            e_pc <= d_pc;
+            e_rd <= d_rd;
+            e_rs1 <= d_rs1;
+            e_rs2 <= d_rs2;
+            e_rs1data <= r_rs1data;
+            e_rs2data <= r_rs2data;
+            e_imm <= d_imm;
+            e_prediction_taken <= (flush || stall) ? 1'b0 : d_prediction_taken;
+            e_prediction_target <= (flush || stall) ? '0 : d_prediction_target;
+            e_funct3 <= d_funct3;
+            e_opcode <= (flush || stall) ? '0 : d_opcode;
+            e_insn <= (flush || stall) ? '0 : d_insn;
         end
     end
-	
-	// control bits for the instruction currently in X
-    wire e_pcsel		= `D_X[`PCSEL];
-    wire e_rs1sel		= `D_X[`RS1SEL];
-    wire e_rs2sel		= `D_X[`RS2SEL];
+
+    // Control bits for the instruction currently in X
+    wire e_rs1sel = `D_X[`RS1SEL];
+    wire e_rs2sel = `D_X[`RS2SEL];
     wire [3:0] e_alusel = `D_X[`ALUSEL];
 
-	//New wires for stall signal
-    wire [1:0] e_wbsel  = `D_X[`WBSEL];
-	wire e_regwren      = `D_X[`REGWREN];
-	
-    // ----------- Stall signal logic ------------ //
-	wire e_is_load       = e_regwren && (e_wbsel == `WB_MEM);
-	wire e_writes_nonzero = (e_rd != 5'd0);
-	wire d_needs_e_rd    = (e_rd == d_rs1) || (e_rd == d_rs2 && d_opcode != `S_TYPE);
-	wire load_use_hazard = e_is_load && e_writes_nonzero && d_needs_e_rd;
-	
-	// ----------- MX BYPASS ------------ //
-    wire m_regwren_mx        = `X_M[`REGWREN];
-    wire [1:0] m_wbsel_mx    = `X_M[`WBSEL];
+    wire [1:0] e_wbsel = `D_X[`WBSEL];
+    wire e_regwren = `D_X[`REGWREN];
+
+    // ----------- STALL SIGNAL LOGIC ------------ //
+    wire e_is_load = e_regwren && (e_wbsel == `WB_MEM);
+    wire e_writes_nonzero = (e_rd != 5'd0);
+    wire d_needs_e_rd = (e_rd == d_rs1) ||
+                        (e_rd == d_rs2 && d_opcode != `S_TYPE);
+    wire load_use_hazard = e_is_load && e_writes_nonzero && d_needs_e_rd;
+
+    // ----------- MX BYPASS ------------ //
+    wire m_regwren_mx = `X_M[`REGWREN];
+    wire [1:0] m_wbsel_mx = `X_M[`WBSEL];
     logic [DWIDTH-1:0] m_fwd_val;
-	
+
     always_comb begin
         case (m_wbsel_mx)
             `WB_PC4: m_fwd_val = m_pc + 32'd4;
@@ -247,89 +256,112 @@ module rv_core #(
             default: m_fwd_val = m_res;
         endcase
     end
-	
-    wire m_fwd_valid = m_regwren_mx && (m_rd != 5'd0) && (m_wbsel_mx != `WB_MEM);
-    wire mx_fwd_rs1  = m_fwd_valid && (m_rd == e_rs1);
-    wire mx_fwd_rs2  = m_fwd_valid && (m_rd == e_rs2);
- 
+
+    wire m_fwd_valid = m_regwren_mx && (m_rd != 5'd0) &&
+                       (m_wbsel_mx != `WB_MEM);
+    wire mx_fwd_rs1 = m_fwd_valid && (m_rd == e_rs1);
+    wire mx_fwd_rs2 = m_fwd_valid && (m_rd == e_rs2);
+
     // ----------- WX BYPASS ------------ //
     wire wb_fwd_valid = wb_regwren && (wb_rd != 5'd0);
-    wire wx_fwd_rs1   = wb_fwd_valid && (wb_rd == e_rs1);
-    wire wx_fwd_rs2   = wb_fwd_valid && (wb_rd == e_rs2);
- 
-	// ---------- COMMON FWD ------------ //
+    wire wx_fwd_rs1 = wb_fwd_valid && (wb_rd == e_rs1);
+    wire wx_fwd_rs2 = wb_fwd_valid && (wb_rd == e_rs2);
+
+    // ---------- COMMON FWD ------------ //
     logic [DWIDTH-1:0] e_rs1data_fwd, e_rs2data_fwd;
-    assign e_rs1data_fwd = mx_fwd_rs1 ? m_fwd_val : (wx_fwd_rs1 ? wb_data : e_rs1data);
-    assign e_rs2data_fwd = mx_fwd_rs2 ? m_fwd_val : (wx_fwd_rs2 ? wb_data : e_rs2data);
+
+    assign e_rs1data_fwd = mx_fwd_rs1 ? m_fwd_val :
+                           (wx_fwd_rs1 ? wb_data : e_rs1data);
+
+    assign e_rs2data_fwd = mx_fwd_rs2 ? m_fwd_val :
+                           (wx_fwd_rs2 ? wb_data : e_rs2data);
 
     // ---------- EXECUTE STAGE --------- //
-    logic [DWIDTH - 1:0] e_alu_A, e_alu_B, e_mux_B, e_res;
-    logic e_brtaken;
+    logic [DWIDTH-1:0] e_alu_A, e_alu_B, e_mux_B, e_res;
 
     assign e_alu_A = e_rs1sel ? e_rs1data_fwd : e_pc;
-	assign e_mux_B = e_rs2data_fwd;
-	assign e_alu_B = e_rs2sel ? e_mux_B : e_imm;
+    assign e_mux_B = e_rs2data_fwd;
+    assign e_alu_B = e_rs2sel ? e_mux_B : e_imm;
 
     alu #(
-      .DWIDTH(DWIDTH),
-      .AWIDTH(AWIDTH)
+        .DWIDTH(DWIDTH),
+        .AWIDTH(AWIDTH)
     ) e_alu1 (
-      .pc_i(e_pc),
-      .rs1_i(e_alu_A),
-      .rs2_i(e_alu_B),
-      .funct3_i(e_funct3),
-      .funct7_i(e_funct7),
-      .opcode_i(e_opcode),
-      .imm_i(e_imm),
-      .alusel_i(e_alusel),
-      .res_o(e_res),
-      .brtaken_o(e_brtaken)
+        .pc_i(e_pc),
+        .rs1_i(e_alu_A),
+        .rs2_i(e_alu_B),
+        .opcode_i(e_opcode),
+        .imm_i(e_imm),
+        .alusel_i(e_alusel),
+        .res_o(e_res)
     );
-	
-	// ----- X/M PIPELINE REGISTER ------ //
-    logic [AWIDTH-1:0]	m_pc;
-    logic [4:0]			m_rd;
-	logic [4:0]			m_rs2;
-    logic [DWIDTH-1:0]	m_imm;
-    logic [DWIDTH-1:0]	m_res;
-    logic [DWIDTH-1:0]	m_storedata;
-    logic [2:0]			m_funct3;
-	// testing var
-	logic [DWIDTH-1:0]	m_insn;
- 
+
+    // Central branch prediction, history, target and return-address logic.
+    branch_logic_control #(
+        .AWIDTH(AWIDTH),
+        .DWIDTH(DWIDTH)
+    ) branch_logic (
+        .clk(clk),
+        .rst(reset),
+        .fetch_pc(pc),
+        .fetch_instruction(f_insn),
+        .prediction_taken(fetch_prediction_taken),
+        .prediction_target(fetch_prediction_target),
+        .execute_pc(e_pc),
+        .execute_opcode(e_opcode),
+        .execute_funct3(e_funct3),
+        .execute_rd(e_rd),
+        .execute_rs1(e_rs1),
+        .execute_operand1(e_alu_A),
+        .execute_operand2(e_alu_B),
+        .execute_target(e_res),
+        .execute_prediction_taken(e_prediction_taken),
+        .execute_prediction_target(e_prediction_target),
+        .redirect(execute_redirect),
+        .redirect_target(execute_redirect_target)
+    );
+
+    // ----- X/M PIPELINE REGISTER ------ //
+    logic [AWIDTH-1:0] m_pc;
+    logic [4:0] m_rd;
+    logic [4:0] m_rs2;
+    logic [DWIDTH-1:0] m_imm;
+    logic [DWIDTH-1:0] m_res;
+    logic [DWIDTH-1:0] m_storedata;
+    logic [2:0] m_funct3;
+    logic [DWIDTH-1:0] m_insn;
+
     always_ff @(posedge clk) begin
         if (reset) begin
-            ctrl_reg[1]	<= '0;
-            m_pc		<= '0;
-            m_rd		<= '0;
-			m_rs2		<= '0;
-            m_imm		<= '0;
-            m_res		<= '0;
-            m_storedata	<= '0;
-            m_funct3	<= '0;
+            ctrl_reg[1] <= '0;
+            m_pc <= '0;
+            m_rd <= '0;
+            m_rs2 <= '0;
+            m_imm <= '0;
+            m_res <= '0;
+            m_storedata <= '0;
+            m_funct3 <= '0;
         end
         else begin
-            // No flush/stall here: this instruction is older than / is branch
-            ctrl_reg[1]	<= `D_X;
-            m_pc		<= e_pc;
-            m_rd		<= e_rd;
-			m_rs2		<= e_rs2;
-            m_imm		<= e_imm;
-            m_res		<= e_res;
-            m_storedata	<= e_mux_B;
-            m_funct3	<= e_funct3;
-			// testing var
-			m_insn		<= e_insn;
+            ctrl_reg[1] <= `D_X;
+            m_pc <= e_pc;
+            m_rd <= e_rd;
+            m_rs2 <= e_rs2;
+            m_imm <= e_imm;
+            m_res <= e_res;
+            m_storedata <= e_mux_B;
+            m_funct3 <= e_funct3;
+            m_insn <= e_insn;
         end
     end
-	
-	// control bits for the instruction currently in M
-    wire m_memren  = `X_M[`MEMREN];
+
+    // Control bits for the instruction currently in M
+    wire m_memren = `X_M[`MEMREN];
     wire m_memwren = `X_M[`MEMWREN];
-	
-	// ----------- WM BYPASS ------------ //
+
+    // ----------- WM BYPASS ------------ //
     wire wm_fwd_rs2 = wb_fwd_valid && (wb_rd == m_rs2);
- 
+
     logic [DWIDTH-1:0] m_storedata_fwd;
     assign m_storedata_fwd = wm_fwd_rs2 ? wb_data : m_storedata;
 
@@ -337,16 +369,14 @@ module rv_core #(
     logic insn_en;
     logic [DWIDTH-1:0] m_data_o;
 
-    // Read instruction from memory only if no reset.
     assign insn_en = !reset;
 
-    // Memory instantiation
     memory #(
         .AWIDTH(32),
         .DWIDTH(32),
         .OWIDTH(2),
         .BASE_ADDR(32'h01000000)
-        ) memory1 (
+    ) memory1 (
         .clk(clk),
         .rst(reset),
         .pc_i(pc),
@@ -359,58 +389,56 @@ module rv_core #(
         .insn_o(f_insn),
         .data_o(m_data_o)
     );
-	
-	// ---------- M/WB PIPELINE REGISTER ---------- //
-    logic [AWIDTH-1:0]	wb_pc;
-    logic [4:0]			wb_rd;
-    logic [DWIDTH-1:0]	wb_imm;
-    logic [DWIDTH-1:0]	wb_res;
-    logic [DWIDTH-1:0]	wb_memdata;
-	// testing var
-	logic [DWIDTH-1:0]	wb_insn;
- 
+
+    // ---------- M/WB PIPELINE REGISTER ---------- //
+    logic [AWIDTH-1:0] wb_pc;
+    logic [4:0] wb_rd;
+    logic [DWIDTH-1:0] wb_imm;
+    logic [DWIDTH-1:0] wb_res;
+    logic [DWIDTH-1:0] wb_memdata;
+    logic [DWIDTH-1:0] wb_insn;
+
     always_ff @(posedge clk) begin
         if (reset) begin
-            ctrl_reg[2]	<= '0;
-            wb_pc		<= '0;
-            wb_rd		<= '0;
-            wb_imm		<= '0;
-            wb_res		<= '0;
-            wb_memdata	<= '0;
+            ctrl_reg[2] <= '0;
+            wb_pc <= '0;
+            wb_rd <= '0;
+            wb_imm <= '0;
+            wb_res <= '0;
+            wb_memdata <= '0;
         end
         else begin
-            ctrl_reg[2]	<= `X_M;
-            wb_pc		<= m_pc;
-            wb_rd		<= m_rd;
-            wb_imm		<= m_imm;
-            wb_res		<= m_res;
-            wb_memdata	<= m_data_o;
-			// testing var
-			wb_insn		<= m_insn;
+            ctrl_reg[2] <= `X_M;
+            wb_pc <= m_pc;
+            wb_rd <= m_rd;
+            wb_imm <= m_imm;
+            wb_res <= m_res;
+            wb_memdata <= m_data_o;
+            wb_insn <= m_insn;
         end
     end
- 
-    // control bits for the instruction currently in WB
-    wire wb_regwren    = `M_W[`REGWREN];
+
+    // Control bits for the instruction currently in WB
+    wire wb_regwren = `M_W[`REGWREN];
     wire [1:0] wb_wbsel = `M_W[`WBSEL];
 
     // ---------- WRITEBACK STAGE ------- //
-    // write back signals
     logic [DWIDTH-1:0] wb_data;
-    // write back instantiation
+
     writeback #(
-      .DWIDTH(DWIDTH),
-      .AWIDTH(AWIDTH)
+        .DWIDTH(DWIDTH),
+        .AWIDTH(AWIDTH)
     ) wb_wb1 (
-      .pc_i(wb_pc),
-      .alu_res_i(wb_res),
-      .memory_data_i(wb_memdata),
-      .wbsel_i(wb_wbsel),
-      .imm_i(wb_imm),
-      .writeback_data_o(wb_data)
+        .pc_i(wb_pc),
+        .alu_res_i(wb_res),
+        .memory_data_i(wb_memdata),
+        .wbsel_i(wb_wbsel),
+        .imm_i(wb_imm),
+        .writeback_data_o(wb_data)
     );
 
-    // This is to get yosys to synthesize the design
     assign busy = (c_regwren || c_memren || c_memwren);
 
 endmodule : rv_core
+
+//==
