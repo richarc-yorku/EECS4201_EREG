@@ -21,9 +21,9 @@
 `include "constants.svh"
 
 // =======================----------===========================================----------====================
-// Branch Logic Control
+// Branch Logic Control Head
 // =======================----------===========================================----------====================
-module branch_logic_control #(
+module branch_logic_control_head #(
     parameter int DWIDTH = 32
 )(
     input  logic [6:0] opcode_in,
@@ -44,7 +44,7 @@ module branch_logic_control #(
                 branch_less_than_out = ($signed(rs1_in) < $signed(rs2_in));
         end
     end
-endmodule : branch_logic_control
+endmodule : branch_logic_control_head
 
 // =======================----------===========================================----------====================
 // BHSR - Branch History Shift Register
