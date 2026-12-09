@@ -346,4 +346,7 @@ help:
 	@echo "  DATA_ADDR=<hex>                                (+DATA_ADDR: byte address of the data image, default 01010000)"
 	@echo "  TIMEOUT=<cycles>                               (+TIMEOUT: cycle limit before the run is aborted, default 2000)"
 	@echo ""
+	@echo "run all performance benches:"
+	@echo "make sim TEST_DIR=perf-bmarks/patterns TIMEOUT=20000; make sim TEST_DIR=perf-bmarks/provided TIMEOUT=20000; make sim TEST_DIR=perf-bmarks/search DATA=search TIMEOUT=20000; make sim TEST_DIR=perf-bmarks/sort DATA=sort TIMEOUT=400000; make sim TEST_DIR=perf-bmarks/tree DATA=tree TIMEOUT=200000"
+	@echo ""
 	
