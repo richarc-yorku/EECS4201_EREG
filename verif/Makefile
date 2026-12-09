@@ -129,6 +129,7 @@ run: compile-tb
 	SQUASHES=$$(sed -n 's/.*Squashes[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' sim_out.tmp | tail -n1); \
 	CPI=$$(sed -n 's/.*Final CPI[[:space:]]*:[[:space:]]*\([0-9.]*\).*/\1/p' sim_out.tmp | tail -n1); \
 	BRANCHES=$$(sed -n 's/.*Branches[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' sim_out.tmp | tail -n1); \
+	JUMPS=$$(sed -n 's/.*Jumps[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' sim_out.tmp | tail -n1); \
 	HYBRID_ACC=$$(sed -n 's/.*Hybrid acc[[:space:]]*:[[:space:]]*\([0-9.]*\)%.*/\1/p' sim_out.tmp | tail -n1); \
 	CORR_ACC=$$(sed -n 's/.*Correlate acc[[:space:]]*:[[:space:]]*\([0-9.]*\)%.*/\1/p' sim_out.tmp | tail -n1); \
 	SIMPLE_ACC=$$(sed -n 's/.*Simple acc[[:space:]]*:[[:space:]]*\([0-9.]*\)%.*/\1/p' sim_out.tmp | tail -n1); \
@@ -137,13 +138,14 @@ run: compile-tb
 	SQUASHES=$${SQUASHES:-N/A}; \
 	CPI=$${CPI:-N/A}; \
 	BRANCHES=$${BRANCHES:-N/A}; \
+	JUMPS=$${JUMPS:-N/A}; \
 	HYBRID_ACC=$${HYBRID_ACC:-N/A}; \
 	CORR_ACC=$${CORR_ACC:-N/A}; \
 	SIMPLE_ACC=$${SIMPLE_ACC:-N/A}; \
 	if grep -q "Test Passed" sim_out.tmp; then RESULT="PASS"; else RESULT="FAIL"; fi; \
-	printf "%-25s %-19s %-6s %-8s %-7s %-9s %-6s %-9s %-10s %-11s %-10s\n" \
-		"$(RUN_NAME)" "$$TIMESTAMP" "$$RESULT" "$$CYCLES" "$$STALLS" \
-		"$$SQUASHES" "$$CPI" "$$BRANCHES" "$$HYBRID_ACC" "$$CORR_ACC" "$$SIMPLE_ACC" >> "$$LOG_FILE"; \
+	printf "%-25s %-19s %-6s %-8s %-7s %-9s %-6s %-9s %-9s %-10s %-11s %-10s\n" \
+	"$(RUN_NAME)" "$$TIMESTAMP" "$$RESULT" "$$CYCLES" "$$STALLS" \
+		"$$SQUASHES" "$$CPI" "$$BRANCHES" "$$JUMPS" "$$HYBRID_ACC" "$$CORR_ACC" "$$SIMPLE_ACC" >> "$$LOG_FILE"; \
 	cat sim_out.tmp; rm -f sim_out.tmp; \
 	for vcd in dump.vcd top_tb.vcd wave.vcd vlt_dump.vcd; do \
 		if [ -f "$$vcd" ]; then mv "$$vcd" $(SIM_DIR)/$(RUN_NAME).vcd; break; fi; \
@@ -158,9 +160,9 @@ else
 	export LOG_FILE; \
 	printf "%s\n" "---------------------------------------------------------------------------------------------------" >> "$$LOG_FILE"; \
 	printf "Test Directory: %-30s Date: %s\n" "$(TEST_DIR)" "$$(date '+%Y-%m-%d %H:%M:%S')" >> "$$LOG_FILE"; \
-	printf "%-25s %-19s %-6s %-8s %-7s %-9s %-6s %-9s %-10s %-11s %-10s\n" \
+	printf "%-25s %-19s %-6s %-8s %-7s %-9s %-6s %-9s %-9s %-10s %-11s %-10s\n" \
 		"Test Name:" "Date/Time:" "Result:" "Cycles:" "Stalls:" \
-		"Squashed:" "CPI:" "Branches:" "Hybrid Acc:" "Correlate Acc:" "Simple Acc:" >> "$$LOG_FILE"; \
+		"Squashed:" "CPI:" "Branches:" "Jumps:" "Hybrid Acc:" "Correlate:" "Simple Acc:" >> "$$LOG_FILE"; \
 	printf "%s\n" "---------------------------------------------------------------------------------------------------" >> "$$LOG_FILE"; \
 	for xfile in $(TESTS_BASE_DIR)/$(TEST_DIR)/*.x; do \
 		[ -e "$$xfile" ] || continue; \

@@ -121,6 +121,7 @@ module top_tb;
    int bp_simp_m = 0;
    int bp_act_m  = 0;
    int branches  = 0;
+   int jumps	 = 0;
 
    `ifdef HAS_STALL_SIGNAL
       `define GET_STALL (hut.stall)
@@ -152,6 +153,7 @@ initial begin
             insn_exe++;
          end
 		 
+		 if (hut.e_opcode == `J_TYPE) jumps++;
 		 if (hut.e_opcode == `B_TYPE) begin
 			 branches++;
 			 if (hut.bp_x.corr  != hut.e_brtaken) bp_corr_m++;
@@ -178,6 +180,7 @@ initial begin
       $display("Squashes     : %0d", squashes);
       $display("Final CPI    : %0.2f", cpi);
 	  $display("Branches     : %0d", branches);
+	  $display("Jumps        : %0d", jumps);
 	  $display("Hybrid acc   : %0.2f%%", 100.0 * (branches - bp_act_m) / branches);
 	  $display("Correlate acc: %0.2f%%", 100.0 * (branches - bp_corr_m) / branches);
 	  $display("Simple acc   : %0.2f%%", 100.0 * (branches - bp_simp_m) / branches);
