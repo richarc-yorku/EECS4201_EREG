@@ -22,6 +22,13 @@ module rv_core #(
 
     logic [12:0] ctrl_reg [3];
 
+    // Global history width must equal the BHT index width (see branch_logic_control).
+    localparam int BHT_ENTRIES = 32;
+    localparam int GHIST_W = $clog2(BHT_ENTRIES);
+    localparam int LHT_ENTRIES = 32;
+    // BHT indexed by local history (LHT). 0: indexed by global history (GHSR).
+    localparam bit USE_LOCAL_HISTORY = 1'b0;
+
     // ---------- FETCH STAGE ----------- //
     logic [AWIDTH-1:0] f_pc, pc;
     logic [DWIDTH-1:0] f_insn;
@@ -32,6 +39,8 @@ module rv_core #(
     logic [AWIDTH-1:0] execute_redirect_target;
     logic fetch_prediction_taken;
     logic [AWIDTH-1:0] fetch_prediction_target;
+    logic [GHIST_W-1:0] fetch_ghist;
+    logic [GHIST_W-1:0] fetch_lhist;
 
     // Predicted redirects happen in Fetch without flushing.
     // Execute redirects correct mispredictions and flush younger instructions.
@@ -66,6 +75,8 @@ module rv_core #(
     logic [AWIDTH-1:0] d_pc;
     logic d_prediction_taken;
     logic [AWIDTH-1:0] d_prediction_target;
+    logic [GHIST_W-1:0] d_ghist;
+    logic [GHIST_W-1:0] d_lhist;
 
     always_ff @(posedge clk) begin
         if (reset || flush) begin
@@ -73,12 +84,16 @@ module rv_core #(
             d_pc <= '0;
             d_prediction_taken <= 1'b0;
             d_prediction_target <= '0;
+            d_ghist <= '0;
+            d_lhist <= '0;
         end
         else if (!stall) begin
             d_insn <= f_insn;
             d_pc <= pc;
             d_prediction_taken <= fetch_prediction_taken;
             d_prediction_target <= fetch_prediction_target;
+            d_ghist <= fetch_ghist;
+            d_lhist <= fetch_lhist;
         end
     end
 
@@ -193,6 +208,8 @@ module rv_core #(
     logic [DWIDTH-1:0] e_imm;
     logic e_prediction_taken;
     logic [AWIDTH-1:0] e_prediction_target;
+    logic [GHIST_W-1:0] e_ghist;
+    logic [GHIST_W-1:0] e_lhist;
     logic [2:0] e_funct3;
     logic [6:0] e_opcode;
     logic [DWIDTH-1:0] e_insn;
@@ -209,6 +226,8 @@ module rv_core #(
             e_imm <= '0;
             e_prediction_taken <= 1'b0;
             e_prediction_target <= '0;
+            e_ghist <= '0;
+            e_lhist <= '0;
             e_funct3 <= '0;
             e_opcode <= '0;
         end
@@ -223,6 +242,8 @@ module rv_core #(
             e_imm <= d_imm;
             e_prediction_taken <= (flush || stall) ? 1'b0 : d_prediction_taken;
             e_prediction_target <= (flush || stall) ? '0 : d_prediction_target;
+            e_ghist <= d_ghist;
+            e_lhist <= d_lhist;
             e_funct3 <= d_funct3;
             e_opcode <= (flush || stall) ? '0 : d_opcode;
             e_insn <= (flush || stall) ? '0 : d_insn;
@@ -299,7 +320,10 @@ module rv_core #(
     // Central branch prediction, history, target and return-address logic.
     branch_logic_control #(
         .AWIDTH(AWIDTH),
-        .DWIDTH(DWIDTH)
+        .DWIDTH(DWIDTH),
+        .BHT_ENTRIES(BHT_ENTRIES),
+        .LHT_ENTRIES(LHT_ENTRIES),
+        .USE_LOCAL_HISTORY(USE_LOCAL_HISTORY)
     ) branch_logic (
         .clk(clk),
         .rst(reset),
@@ -307,6 +331,8 @@ module rv_core #(
         .fetch_instruct(f_insn),
         .predict_taken(fetch_prediction_taken),
         .prediction_target(fetch_prediction_target),
+        .fetch_ghist(fetch_ghist),
+        .fetch_lhist(fetch_lhist),
         .execute_PC(e_pc),
         .execute_opcode(e_opcode),
         .executeFunct3(e_funct3),
@@ -317,6 +343,8 @@ module rv_core #(
         .execute_target(e_res),
         .execute_predict_taken(e_prediction_taken),
         .executeprediction_target(e_prediction_target),
+        .execute_ghist(e_ghist),
+        .execute_lhist(e_lhist),
         .redirect(execute_redirect),
         .redirect_target(execute_redirect_target)
     );
