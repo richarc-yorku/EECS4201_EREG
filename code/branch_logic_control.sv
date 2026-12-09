@@ -3,7 +3,10 @@
  * Module: branch_logic_control
  *
  * Central branch prediction and resolution unit for rv_core.
- * Contains the branch comparator, BHSR, BHT, BTB and RAS.
+ * Contains the branch comparator, GHSR, LHT, BHT, BTB and RAS.
+ *
+ * BHT indexing is selected by USE_LOCAL_HISTORY: PC XOR local history
+ * (LHT) when set, PC XOR global history (GHSR) when clear.
  *
  * Fetch lookup:
  *   - Conditional branches use the BHT direction and BTB target.
@@ -12,7 +15,8 @@
  *   - Other JALR instructions use the BTB.
  *
  * Execute resolution:
- *   - Conditional branches update BHSR and BHT.
+ *   - Conditional branches shift GHSR and train the BHT entry
+ *     they were predicted from (PC XOR the history snapshot).
  *   - Taken branches and jumps update the BTB.
  *   - Calls/returns update the RAS.
  *   - A redirect is generated only when the execute-stage result differs
@@ -47,9 +51,9 @@ module branch_logic_control_head #(
 endmodule : branch_logic_control_head
 
 // =======================----------===========================================----------====================
-// BHSR - Branch History Shift Register
+// GHSR - Global History Shift Register
 // =======================----------===========================================----------====================
-module bhsr #(
+module ghsr #(
     parameter int N = 4
 )(
     input  logic clock,
@@ -64,7 +68,49 @@ module bhsr #(
         else if (update_enable)
             history <= (history << 1) | N'(update_taken);
     end
-endmodule : bhsr
+endmodule : ghsr
+
+// =======================----------===========================================----------====================
+// LHT - Local History Table
+// =======================----------===========================================----------====================
+module lht #(
+    parameter int ADDRESS_WIDTH = 32,
+    parameter int ENTRIES = 32,
+    parameter int HISTORY_LENGTH = 5
+)(
+    input  logic clock,
+    input  logic reset,
+    input  logic [ADDRESS_WIDTH-1:0] lookup_PC,
+    output logic [HISTORY_LENGTH-1:0] lookup_hist,
+    input  logic update_enable,
+    input  logic [ADDRESS_WIDTH-1:0] update_PC,
+    input  logic update_taken
+);
+    localparam int indexWidth = $clog2(ENTRIES);
+
+    initial begin
+        assert (2**indexWidth == ENTRIES) else $fatal(0, "LHT: ENTRIES must be a power of 2");
+    end
+
+    logic [HISTORY_LENGTH-1:0] histories [0:ENTRIES-1];
+    logic [indexWidth-1:0] read_index;
+    logic [indexWidth-1:0] write_index;
+	logic [HISTORY_LENGTH-2:0] write_hist;
+
+    assign read_index  = lookup_PC[indexWidth+1:2];
+    assign write_index = update_PC[indexWidth+1:2];
+    assign lookup_hist = histories[read_index];
+	assign write_hist  = histories[write_index][HISTORY_LENGTH-2:0];
+
+    always_ff @(posedge clock or posedge reset) begin
+        if (reset) begin
+            for (int entry = 0; entry < ENTRIES; entry++)
+                histories[entry] <= '0;
+        end else if (update_enable) begin
+            histories[write_index] <= {write_hist, update_taken};
+        end
+    end
+endmodule : lht
 
 // =======================----------===========================================----------====================
 // BHT - Branch History Table
@@ -302,6 +348,8 @@ module branch_logic_control #(
     parameter int DWIDTH = 32,
     parameter int BHT_ENTRIES = 32,
 	parameter int HISTORY_LENGTH = $clog2(BHT_ENTRIES),
+    parameter int LHT_ENTRIES = 32,
+    parameter bit USE_LOCAL_HISTORY = 1'b1,
     parameter int BTB_SETS = 4,
     parameter int BTB_WAYS = 4,
     parameter int BTB_ENTRIES = BTB_SETS * BTB_WAYS,
@@ -315,6 +363,9 @@ module branch_logic_control #(
     input logic [DWIDTH-1:0] fetch_instruct,
     output logic predict_taken,
     output logic [AWIDTH-1:0] prediction_target,
+	// GHSR & LHT snapshot for this fetch lookup
+    output logic [HISTORY_LENGTH-1:0] fetch_ghist,
+    output logic [HISTORY_LENGTH-1:0] fetch_lhist,
 
     // Execute-stage resolution
     input logic [AWIDTH-1:0] execute_PC,
@@ -327,6 +378,9 @@ module branch_logic_control #(
     input logic [AWIDTH-1:0] execute_target,
     input logic execute_predict_taken,
     input logic [AWIDTH-1:0] executeprediction_target,
+    // GHSR & LHT snapshot that was live when the executing branch was fetched
+    input logic [HISTORY_LENGTH-1:0] execute_ghist,
+    input logic [HISTORY_LENGTH-1:0] execute_lhist,
 
     output logic redirect,
     output logic [AWIDTH-1:0] redirect_target
@@ -353,6 +407,12 @@ module branch_logic_control #(
     logic execute_link_RD_yn;
     logic execute_link_RS1_yn;
     logic [AWIDTH-1:0] jal_immediate;
+
+    // BHT index width must equal the GHSR width.
+    initial begin
+        assert (HISTORY_LENGTH == $clog2(BHT_ENTRIES)) else
+            $fatal(0, "BLC: HISTORY_LENGTH must equal $clog2(BHT_ENTRIES)");
+    end
 
     function automatic logic link_register_yn(input logic [4:0] reg_no);
         return (reg_no == 5'd1) || (reg_no == 5'd5);
@@ -397,8 +457,35 @@ module branch_logic_control #(
     assign update_his = execute_val && conditional_branch_yn;
     assign update_btb = execute_val && (jal_yn || jalr_yn || (conditional_branch_yn && actual_taken));
 
-    // Maintain global outcome history in parallel. The current BHT remains
-    bhsr #(.N(HISTORY_LENGTH)) branch_hist (
+    // Global history (GHSR): shifts on every conditional branch resolved in X.
+    // Its live value indexes the BHT at fetch; fetch_ghist exports it down the pipe.
+    assign fetch_ghist = ghist;
+
+    // Local history (LHT): fetch reads the entry for fetch_PC; execute updates
+    // the entry for the resolving branch with its outcome.
+    logic [HISTORY_LENGTH-1:0] lhist;
+    lht #(
+        .ADDRESS_WIDTH(AWIDTH),
+        .ENTRIES(LHT_ENTRIES),
+        .HISTORY_LENGTH(HISTORY_LENGTH)
+    ) localHist (
+        .clock(clk),
+        .reset(rst),
+        .lookup_PC(fetch_PC),
+        .lookup_hist(lhist),
+        .update_enable(update_his),
+        .update_PC(execute_PC),
+        .update_taken(actual_taken)
+    );
+    assign fetch_lhist = lhist;
+
+    // BHT index history source (fetch) and training history (execute, snapshot).
+    logic [HISTORY_LENGTH-1:0] bht_predict_hist;
+    logic [HISTORY_LENGTH-1:0] bht_update_hist;
+    assign bht_predict_hist = USE_LOCAL_HISTORY ? lhist : ghist;
+    assign bht_update_hist  = USE_LOCAL_HISTORY ? execute_lhist : execute_ghist;
+
+    ghsr #(.N(HISTORY_LENGTH)) global_hist (
         .clock(clk),
         .reset(rst),
         .update_enable(update_his),
@@ -406,8 +493,8 @@ module branch_logic_control #(
         .history(ghist)
     );
 
-	// ghist needs to be passed through rv_core to provide update_hist
-	// currently global history is disabled ('0)
+	// predict index = PC XOR live GHSR; update index = PC XOR the history
+	// snapshot that travelled with the branch (execute_ghist).
     bht #(
         .ADDRESS_WIDTH(AWIDTH),
         .ENTRIES(BHT_ENTRIES),
@@ -416,11 +503,11 @@ module branch_logic_control #(
         .clock(clk),
         .reset(rst),
         .lookup_PC(fetch_PC),
-		.predict_hist('0),
+		.predict_hist(bht_predict_hist),
         .predict_taken(bht_guess),
         .update_enable(update_his),
         .update_PC(execute_PC),
-		.update_hist('0),
+		.update_hist(bht_update_hist),
         .update_taken(actual_taken)
     );
 
