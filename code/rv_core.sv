@@ -27,15 +27,28 @@ module rv_core #(
     logic [DWIDTH-1:0] f_insn;
     logic pc_en;
     logic stall, flush;
-	logic jump_branch;
 	
-	// jump/branch determination => next pc
-	assign jump_branch = e_pcsel || e_brtaken;
-	assign f_pc = jump_branch ? {e_res[AWIDTH-1:1], 1'b0} : pc;
+	// branch predictor (fetch side)
+    logic [AWIDTH-1:0] bp_next_pc;
+    logic              bp_taken;
+    logic [AWIDTH-1:0] f_pred_next;
+    assign f_pred_next = bp_next_pc;
+
+    // execute side redirect
+    logic              e_valid;      // X holds a real instruction (not a bubble)
+    logic              e_cf_taken;   // actual control flow change: taken branch or jump
+    logic [AWIDTH-1:0] e_actual_next;// actual next PC of the instruction in X
+    logic [AWIDTH-1:0] e_pred_next;  // predicted next PC of the instruction in X
+    logic              x_redirect;   // mispredict: flush and redirect
+    logic              fetch_redirect;
+
+    assign x_redirect     = e_valid && (e_actual_next != e_pred_next);
+    assign fetch_redirect = x_redirect || bp_taken;
+    assign f_pc           = x_redirect ? e_actual_next : (bp_taken ? bp_next_pc : pc);
 
     stall_flush_logic stall_flush (
 		.hazard_i(load_use_hazard),
-        .br_jump_i(jump_branch),
+        .br_jump_i(x_redirect),
         .pc_en_o(pc_en),
         .stall_o(stall),
         .flush_o(flush)
@@ -50,7 +63,7 @@ module rv_core #(
         .rst(reset),
         .next_pc_i(f_pc),
         .pc_en_i(pc_en),
-        .jump_branch_i(jump_branch),
+        .jump_branch_i(fetch_redirect),
         .pc_o(pc),
         .insn_o()
     );
@@ -58,15 +71,21 @@ module rv_core #(
 	// ----- F/D PIPELINE REGISTER ------ //
     logic [DWIDTH-1:0] d_insn;
     logic [AWIDTH-1:0] d_pc;
+	logic [AWIDTH-1:0] d_pred_next;
+    logic              d_valid;
 	
 	always_ff @(posedge clk) begin
         if (reset || flush) begin
             d_insn <= `NOP;
             d_pc   <= '0;
+			d_pred_next <= '0;
+            d_valid     <= 1'b0;
         end
         else if (!stall) begin
-            d_insn <= f_insn;
-            d_pc   <= pc;
+            d_insn      <= f_insn;
+            d_pc        <= pc;
+            d_pred_next <= f_pred_next;
+            d_valid     <= 1'b1;
         end
     end
 
@@ -199,7 +218,9 @@ module rv_core #(
             e_imm		<= '0;
             e_funct3	<= '0;
             e_funct7	<= '0;
-            e_opcode	<= '0;
+            e_opcode    <= '0;
+            e_pred_next <= '0;
+            e_valid     <= 1'b0;
         end
         else begin
             // Squash the instruction currently in D as it moves into X.
@@ -214,8 +235,11 @@ module rv_core #(
             e_funct3	<= d_funct3;
             e_funct7	<= d_funct7;
             e_opcode	<= (flush || stall) ? '0 : d_opcode;
-			// testing var
-			e_insn		<= (flush || stall) ? '0 : d_insn;
+			e_pred_next <= d_pred_next;
+            // A bubble (flush or stall) must never redirect fetch.
+            e_valid     <= d_valid && !(flush || stall);
+            // testing var
+            e_insn       <= (flush || stall) ? '0 : d_insn;
         end
     end
 	
@@ -285,6 +309,11 @@ module rv_core #(
       .res_o(e_res),
       .brtaken_o(e_brtaken)
     );
+
+    // Actual next PC of the instruction in X. For a taken branch or a jump
+    // this is the target in e_res. Otherwise it is sequential.
+    assign e_cf_taken    = e_pcsel || e_brtaken;
+    assign e_actual_next = e_cf_taken ? {e_res[AWIDTH-1:1], 1'b0} : (e_pc + AWIDTH'(4));
 	
 	// ----- X/M PIPELINE REGISTER ------ //
     logic [AWIDTH-1:0]	m_pc;
@@ -391,7 +420,7 @@ module rv_core #(
     end
  
     // control bits for the instruction currently in WB
-    wire wb_regwren    = `M_W[`REGWREN];
+    wire wb_regwren     = `M_W[`REGWREN];
     wire [1:0] wb_wbsel = `M_W[`WBSEL];
 
     // ---------- WRITEBACK STAGE ------- //
@@ -413,7 +442,7 @@ module rv_core #(
 	// -------- BRANCH PREDICTOR -------- //
 	localparam int CORR_ENTRIES = 32;
 	localparam int SIMP_ENTRIES = 32;
-	localparam int CHSR_ENTRIES = 2;
+	localparam int CHSR_ENTRIES = 32;
 	localparam int BP_HW        = $clog2(CORR_ENTRIES);
 	
 	typedef struct packed {
@@ -427,31 +456,35 @@ module rv_core #(
 	bp_meta_t bp_d;
 	bp_meta_t bp_x;
 	
-	logic			  bp_taken, bp_corr, bp_simp;
+	logic			  bp_corr, bp_simp;
 	logic [BP_HW-1:0] bp_hist;
 	
-	hybrid_bp #(
+	// BTB + hybrid direction predictor
+    bp_frontend #(
         .AWIDTH(AWIDTH),
         .CORR_ENTRIES(CORR_ENTRIES),
-		.SIMP_ENTRIES(SIMP_ENTRIES),
-		.CHSR_ENTRIES(CHSR_ENTRIES)
-    ) u_hybrid_bp (
+        .SIMP_ENTRIES(SIMP_ENTRIES),
+        .CHSR_ENTRIES(CHSR_ENTRIES)
+    ) u_bp_frontend (
         .clk(clk),
         .rst(reset),
-		// prediction at fetch
+        // prediction at fetch
         .fetch_pc_i(pc),
+        .next_pc_o(bp_next_pc),
         .pred_taken_o(bp_taken),
+        .btb_hit_o(),
         .pred_hist_o(bp_hist),
         .pred_corr_o(bp_corr),
         .pred_simp_o(bp_simp),
-		// resolution at execute
+        // resolution at execute
         .resolve_en_i(e_opcode == `B_TYPE),
         .resolve_pc_i(e_pc),
+        .resolve_target_i(e_res),        // branch target from the ALU
         .resolve_taken_i(e_brtaken),
         .resolve_hist_i(bp_x.hist),
         .resolve_corr_i(bp_x.corr),
-		.resolve_simp_i(bp_x.simp)
-	);
+        .resolve_simp_i(bp_x.simp)
+    );
 	
 	assign bp_f = {bp_taken, bp_corr, bp_simp, bp_hist};
 	

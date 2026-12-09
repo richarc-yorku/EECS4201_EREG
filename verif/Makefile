@@ -158,7 +158,7 @@ else
 	export LOG_FILE; \
 	printf "%s\n" "---------------------------------------------------------------------------------------------------" >> "$$LOG_FILE"; \
 	printf "Test Directory: %-30s Date: %s\n" "$(TEST_DIR)" "$$(date '+%Y-%m-%d %H:%M:%S')" >> "$$LOG_FILE"; \
-	printf "%-30s %-20s %-8s %-10s %-8s %-10s %-8s %-12s %-12s %-12s %-12s\n" \
+	printf "%-25s %-19s %-6s %-8s %-7s %-9s %-6s %-9s %-10s %-11s %-10s\n" \
 		"Test Name:" "Date/Time:" "Result:" "Cycles:" "Stalls:" \
 		"Squashed:" "CPI:" "Branches:" "Hybrid Acc:" "Correlate Acc:" "Simple Acc:" >> "$$LOG_FILE"; \
 	printf "%s\n" "---------------------------------------------------------------------------------------------------" >> "$$LOG_FILE"; \

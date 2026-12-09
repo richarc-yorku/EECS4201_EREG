@@ -24,6 +24,7 @@
  *	- TODO: jumps?
  *			integrate into rv_core.
  *			random number generator instead of first oldest
+ *          input to gate a write
  */
  
 `include "constants.svh"
@@ -153,7 +154,7 @@ module btb #(
 					mem[x_set][i].age <= 1'b0;
 			mem[x_set][update_way].age <= 1'b1;
 			
-			mem[x_set][update_way].target <= x_brtarget; // tenative jalr support
+			mem[x_set][update_way].target <= x_brtarget; // tentative jalr support
 			if (replace) begin
 				mem[x_set][update_way].valid <= 1'b1;
 				mem[x_set][update_way].tag <= x_tag;
