@@ -77,9 +77,11 @@ module bht #(
     input  logic clock,
     input  logic reset,
     input  logic [ADDRESS_WIDTH-1:0] lookup_PC,
+	input  logic [$clog2(ENTRIES)-1:0] predict_hist,
     output logic predict_taken,
     input  logic update_enable,
     input  logic [ADDRESS_WIDTH-1:0] update_PC,
+	input  logic [$clog2(ENTRIES)-1:0] update_hist,
     input  logic update_taken
 );
     localparam int indexWidth = $clog2(ENTRIES);
@@ -89,8 +91,8 @@ module bht #(
     logic [indexWidth-1:0] write_index;
     logic [1:0] next_counter;
 
-    assign read_index = lookup_PC[indexWidth+1:2];
-    assign write_index = update_PC[indexWidth+1:2];
+    assign read_index = lookup_PC[indexWidth+1:2] ^ predict_hist;
+    assign write_index = update_PC[indexWidth+1:2] ^ update_hist;
     assign predict_taken = counters[read_index][1];
 
     always_comb begin
@@ -178,7 +180,7 @@ module btb #(
     always_comb begin
         logic found_invalid, found_old;
         logic [WAY_W-1:0] invalid_way, old_way, refresh_way;
-        logic [WAY_W:0] other_recent_count;
+        logic [WAY_W-1:0] other_recent_count;
         found_invalid = 1'b0;
         found_old = 1'b0;
         invalid_way = '0;
@@ -298,8 +300,8 @@ endmodule : ras
 module branch_logic_control #(
     parameter int AWIDTH = 32,
     parameter int DWIDTH = 32,
-    parameter int HISTORY_LENGTH = 4,
     parameter int BHT_ENTRIES = 32,
+	parameter int HISTORY_LENGTH = $clog2(BHT_ENTRIES),
     parameter int BTB_ENTRIES = 64,
     parameter int BTB_SETS = 16,
     parameter int BTB_WAYS = 4,
@@ -332,6 +334,7 @@ module branch_logic_control #(
     logic actual_taken;
     logic branch_eq;
     logic branch_less;
+	logic [HISTORY_LENGTH-1:0] ghist;
     logic bht_guess;
     logic btb_hit;
     logic [AWIDTH-1:0] btb_targ;
@@ -360,7 +363,7 @@ module branch_logic_control #(
     assign jalr_yn = (execute_opcode == `I_TYPE_JALR);
     assign execute_val = conditional_branch_yn || jal_yn || jalr_yn;
 
-    branch_logic_control #(.DWIDTH(DWIDTH)) branchComparator (
+    branch_logic_control_head #(.DWIDTH(DWIDTH)) branchComparator (
         .opcode_in(execute_opcode),
         .funct3_in(executeFunct3),
         .rs1_in(execute_op1),
@@ -395,15 +398,16 @@ module branch_logic_control #(
     assign update_btb = execute_val && (jal_yn || jalr_yn || (conditional_branch_yn && actual_taken));
 
     // Maintain global outcome history in parallel. The current BHT remains
-    // PC-indexed; it does not yet XOR or otherwise consume this history.
     bhsr #(.N(HISTORY_LENGTH)) branch_hist (
         .clock(clk),
         .reset(rst),
         .update_enable(update_his),
         .update_taken(actual_taken),
-        .history()
+        .history(ghist)
     );
 
+	// ghist needs to be passed through rv_core to provide update_hist
+	// currently global history is disabled ('0)
     bht #(
         .ADDRESS_WIDTH(AWIDTH),
         .ENTRIES(BHT_ENTRIES),
@@ -412,9 +416,11 @@ module branch_logic_control #(
         .clock(clk),
         .reset(rst),
         .lookup_PC(fetch_PC),
+		.predict_hist('0),
         .predict_taken(bht_guess),
         .update_enable(update_his),
         .update_PC(execute_PC),
+		.update_hist('0),
         .update_taken(actual_taken)
     );
 

@@ -2,6 +2,7 @@ GOALS
 	clean and legible code
 	consistent variable names (use constants file)
 
-General
-	CPI benchmarks
-	finish integrating branch predictor
+ToDo
+	BHT ghist needs to be passed from fetch to execute through the registers
+	need to implement tournament predictor with an additional simple BHT and chooser (can also use BHT)
+	ideally we implement speculative prediction (update BP in fetch not execute) this requires additional logic to rollback errors but looks better for presentation
