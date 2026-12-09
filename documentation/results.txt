@@ -1,4 +1,4 @@
-Before BP tuning, correlator accuracy is subpar
+Correlator accuracy is subpar, try tuning correlator/simple/chooser size?
 ---------------------------------------------------------------------------------------------------
 Test Directory: perf-bmarks/patterns           Date: 2026-12-09 04:35:21
 Test Name:                     Date/Time:           Result:  Cycles:    Stalls:  Squashed:  CPI:     Branches:    Hybrid Acc:  Correlate Acc: Simple Acc: 

@@ -411,8 +411,10 @@ module rv_core #(
     );
 	
 	// -------- BRANCH PREDICTOR -------- //
-	localparam int BP_ENTRIES = 32;
-	localparam int BP_HW      = $clog2(BP_ENTRIES);
+	localparam int CORR_ENTRIES = 32;
+	localparam int SIMP_ENTRIES = 32;
+	localparam int CHSR_ENTRIES = 2;
+	localparam int BP_HW        = $clog2(CORR_ENTRIES);
 	
 	typedef struct packed {
 		logic 			  taken;
@@ -430,7 +432,9 @@ module rv_core #(
 	
 	hybrid_bp #(
         .AWIDTH(AWIDTH),
-        .ENTRIES(BP_ENTRIES)
+        .CORR_ENTRIES(CORR_ENTRIES),
+		.SIMP_ENTRIES(SIMP_ENTRIES),
+		.CHSR_ENTRIES(CHSR_ENTRIES)
     ) u_hybrid_bp (
         .clk(clk),
         .rst(reset),

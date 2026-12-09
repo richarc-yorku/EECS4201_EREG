@@ -1,32 +1,34 @@
 module hybrid_bp #(
   parameter int AWIDTH  = 32,
-  parameter int ENTRIES = 32
+  parameter int CORR_ENTRIES = 32,
+  parameter int SIMP_ENTRIES = 32,
+  parameter int CHSR_ENTRIES = 32
 )(
   input  logic                       clk,
   input  logic                       rst,
 
   // Prediction (fetch)
-  input  logic [AWIDTH-1:0]          fetch_pc_i,
-  output logic                       pred_taken_o,     // final prediction
-  output logic [$clog2(ENTRIES)-1:0] pred_hist_o,      // history snapshot to store
-  output logic                       pred_corr_o,      // correlated prediction (testing)
-  output logic                       pred_simp_o,      // simple prediction (testing)
+  input  logic [AWIDTH-1:0]          	  fetch_pc_i,
+  output logic                       	  pred_taken_o,     // final prediction
+  output logic [$clog2(CORR_ENTRIES)-1:0] pred_hist_o,      // history snapshot to store
+  output logic                       	  pred_corr_o,      // correlated prediction (testing)
+  output logic                       	  pred_simp_o,      // simple prediction (testing)
 
   // Resolution (execute)
-  input  logic                       resolve_en_i,     // real conditional branch
-  input  logic [AWIDTH-1:0]          resolve_pc_i,
-  input  logic                       resolve_taken_i,  // actual outcome
-  input  logic [$clog2(ENTRIES)-1:0] resolve_hist_i,   // stored snapshot
-  input  logic                       resolve_corr_i,   // stored correlated prediction
-  input  logic                       resolve_simp_i    // stored simple prediction
+  input  logic                       	  resolve_en_i,     // real conditional branch
+  input  logic [AWIDTH-1:0]          	  resolve_pc_i,
+  input  logic                       	  resolve_taken_i,  // actual outcome
+  input  logic [$clog2(CORR_ENTRIES)-1:0] resolve_hist_i,   // stored snapshot
+  input  logic                       	  resolve_corr_i,   // stored correlated prediction
+  input  logic                       	  resolve_simp_i    // stored simple prediction
 );
 
-  localparam int IDXW = $clog2(ENTRIES);
+  localparam int CORR_IDXW = $clog2(CORR_ENTRIES);
 
   // ---------------- Global history ----------------
-  logic [IDXW-1:0] ghist;
-
-  bhsr #(.N(IDXW)) u_bhsr (
+  logic [CORR_IDXW-1:0] ghist;
+  
+  bhsr #(.N(CORR_IDXW)) u_bhsr (
     .clk            (clk),
     .rst            (rst),
     .update_en_i    (resolve_en_i),
@@ -36,7 +38,7 @@ module hybrid_bp #(
 
   // ---------------- Correlated predictor (PC ^ history) ----------------
   logic corr_now;
-  bht #(.AWIDTH(AWIDTH), .ENTRIES(ENTRIES)) u_corr (
+  bht #(.AWIDTH(AWIDTH), .ENTRIES(CORR_ENTRIES)) u_corr (
     .clk            (clk),
     .rst            (rst),
     .pc_i           (fetch_pc_i),
@@ -50,7 +52,7 @@ module hybrid_bp #(
 
   // ---------------- Simple predictor (PC only) ----------------
   logic simp_now;
-  bht #(.AWIDTH(AWIDTH), .ENTRIES(ENTRIES)) u_simp (
+  bht #(.AWIDTH(AWIDTH), .ENTRIES(SIMP_ENTRIES)) u_simp (
     .clk            (clk),
     .rst            (rst),
     .pc_i           (fetch_pc_i),
@@ -69,7 +71,7 @@ module hybrid_bp #(
   assign corr_ok = (resolve_corr_i == resolve_taken_i);
   assign simp_ok = (resolve_simp_i == resolve_taken_i);
 
-  bht #(.AWIDTH(AWIDTH), .ENTRIES(ENTRIES), .RESET_VAL(2'b01)) u_chsr (
+  bht #(.AWIDTH(AWIDTH), .ENTRIES(CHSR_ENTRIES), .RESET_VAL(2'b01)) u_chsr (
     .clk            (clk),
     .rst            (rst),
     .pc_i           (fetch_pc_i),
