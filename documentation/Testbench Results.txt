@@ -1,3 +1,5 @@
+NOTE: forgot to add JALR tracking so this is only relevant for strict branch prediction
+
 NO BRANCH PREDICTION
 ---------------------------------------------------------------------------------------------------
 Test Name:                Date/Time:         Result: Cycles:  Stalls: Squashed: CPI:  Branches:
