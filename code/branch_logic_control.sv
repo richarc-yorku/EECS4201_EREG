@@ -338,7 +338,7 @@ module branch_logic_control #(
 */
 
 branch_control #(.DWIDTH(DWIDTH))
-)(
+(
     // inputs
 	.opcode_i(execute_opcode),
 	.funct3_i(executeFunct3)
