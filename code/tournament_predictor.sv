@@ -1,6 +1,4 @@
-// File: tournament_predictor.sv
-// Top module for tournament predictor. 
-//Wires LHT, LPT, GHR, GPT and CPT together and produces final_prediction.
+
 
 /*
  * Tournament branch direction predictor 
@@ -20,7 +18,122 @@
  * If local and global agree - common answer
  * Else CPT decides
  */
+ 
+`include "constants.svh"
 
+// =======================----------===========================================----------====================
+// Global History Shift Register (GSHARE)
+// =======================----------===========================================----------====================
+module global_history_register #(
+    parameter int HISTORY_LENGTH = 9
+)(
+    input  logic clock,
+    input  logic reset,
+    input  logic shift_enable,
+    input  logic shift_taken,
+    input  logic repair_enable,
+    input  logic repair_was_conditional_branch,   
+    input  logic repair_actual_taken,
+    input  logic [HISTORY_LENGTH-1:0] repair_snapshot,
+    output logic [HISTORY_LENGTH-1:0] global_history
+);
+  
+    logic [HISTORY_LENGTH-1:0] repaired_history;
+
+    assign repaired_history = repair_was_conditional_branch
+        ? {repair_snapshot[HISTORY_LENGTH-2:0], repair_actual_taken}
+        : repair_snapshot;
+
+    always_ff @(posedge clock or posedge reset) begin
+        if (reset)
+            global_history <= '0;
+        else if (repair_enable)                 
+            global_history <= repaired_history;
+        else if (shift_enable)
+            global_history <= {global_history[HISTORY_LENGTH-2:0], shift_taken};
+    end
+  
+endmodule : global_history_register
+
+// =======================----------===========================================----------====================
+// Local History Table
+// =======================----------===========================================----------====================
+module local_history_table #(
+    parameter int ADDRESS_WIDTH  = 32,
+    parameter int ENTRIES        = 32,   // power of 2
+    parameter int HISTORY_LENGTH = 9
+)(
+    input  logic clock,
+    input  logic reset,
+
+    input  logic [ADDRESS_WIDTH-1:0]  read_pc,
+    output logic [HISTORY_LENGTH-1:0] local_history,
+
+    input  logic                      update_enable,
+    input  logic [ADDRESS_WIDTH-1:0]  update_pc,
+    input  logic                      update_taken
+);
+    localparam int INDEX_WIDTH = $clog2(ENTRIES);
+
+    logic [HISTORY_LENGTH-1:0] history_per_slot [0:ENTRIES-1];
+    logic [INDEX_WIDTH-1:0]    read_slot;
+    logic [INDEX_WIDTH-1:0]    update_slot;
+
+    assign read_slot     = read_pc  [INDEX_WIDTH+1:2];
+    assign update_slot   = update_pc[INDEX_WIDTH+1:2];
+    assign local_history = history_per_slot[read_slot];
+
+    always_ff @(posedge clock or posedge reset) begin
+        if (reset) begin
+            for (int slot = 0; slot < ENTRIES; slot++)
+                history_per_slot[slot] <= '0;
+        end else if (update_enable) begin
+            history_per_slot[update_slot] <=
+                {history_per_slot[update_slot][HISTORY_LENGTH-2:0], update_taken};
+        end
+    end
+endmodule : local_history_table
+
+// =======================----------===========================================----------====================
+// Prediction Table
+// =======================----------===========================================----------====================
+module prediction_table #(
+    parameter int         ENTRIES       = 512,
+	parameter logic [1:0] RESET_VALUE   = 2'b01
+)(
+    input  logic clock,
+    input  logic reset,
+	// fetch
+    input  logic [$clog2(ENTRIES)-1:0] lookup_index,
+    output logic                       prediction_o,
+	// execute
+    input  logic                       update_enable,
+    input  logic [$clog2(ENTRIES)-1:0] update_index,
+    input  logic                       update_taken
+);
+    logic [1:0] counters [0:ENTRIES-1];
+						
+    assign prediction_o = counters[lookup_index][1];
+
+    always_ff @(posedge clock or posedge reset) begin
+        if (reset) begin
+            for (int entry = 0; entry < ENTRIES; entry++)
+                counters[entry] <= RESET_VALUE;
+        end else if (update_enable) begin
+            if (update_taken) begin
+                if (counters[update_index] != 2'b11)
+                    counters[update_index] <= counters[update_index] + 2'b01;
+            end else begin
+                if (counters[update_index] != 2'b00)
+                    counters[update_index] <= counters[update_index] - 2'b01;
+            end
+        end
+    end
+endmodule : prediction_table
+
+// =======================----------===========================================----------====================
+// Tournament Predictor
+// =======================----------===========================================----------====================
 module tournament_predictor #(
     parameter int ADDRESS_WIDTH          = 32,
     parameter int COUNTER_TABLE_ENTRIES  = 512,   

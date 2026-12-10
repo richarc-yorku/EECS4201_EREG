@@ -3,7 +3,6 @@ GOALS
 	consistent variable names (use constants file)
 
 ToDo
-	fix, test and finalize to implement tournament predictor modules (may want to merge into one file)
 	update and test synthesis file
 	
 	finish Unit Tests
@@ -18,4 +17,4 @@ DONE
 		choice_prediction_table.sv, tournament_predictor.sv
 	synthesis.ys lists all predictor files (branch_logic_control.sv + 6 new files)
 	core verified against the no-predictor baseline (73 programs, 100 random programs, rv32ui 38/38)
-
+	fix, test and finalize to implement tournament predictor modules
