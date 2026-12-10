@@ -68,25 +68,40 @@ module local_history_table #(
 
     input  logic [ADDRESS_WIDTH-1:0]  read_pc,
     output logic [HISTORY_LENGTH-1:0] local_history,
-
+    // Speculative fetch-stage update
     input  logic                      update_enable,
     input  logic [ADDRESS_WIDTH-1:0]  update_pc,
-    input  logic                      update_taken
+    input  logic                      update_taken,
+    // Recovery for the resolving branch
+    input  logic                      repair_enable,
+    input  logic [ADDRESS_WIDTH-1:0]  repair_pc,
+    input  logic [HISTORY_LENGTH-1:0] repair_snapshot,
+    input  logic                      repair_was_conditional_branch,
+    input  logic                      repair_actual_taken
 );
     localparam int INDEX_WIDTH = $clog2(ENTRIES);
 
     logic [HISTORY_LENGTH-1:0] history_per_slot [0:ENTRIES-1];
     logic [INDEX_WIDTH-1:0]    read_slot;
     logic [INDEX_WIDTH-1:0]    update_slot;
+    logic [INDEX_WIDTH-1:0]    repair_slot;
+    logic [HISTORY_LENGTH-1:0] repaired_history;
 
     assign read_slot     = read_pc  [INDEX_WIDTH+1:2];
     assign update_slot   = update_pc[INDEX_WIDTH+1:2];
+    assign repair_slot   = repair_pc[INDEX_WIDTH+1:2];
     assign local_history = history_per_slot[read_slot];
+
+    assign repaired_history = repair_was_conditional_branch
+        ? {repair_snapshot[HISTORY_LENGTH-2:0], repair_actual_taken}
+        : repair_snapshot;
 
     always_ff @(posedge clock or posedge reset) begin
         if (reset) begin
             for (int slot = 0; slot < ENTRIES; slot++)
                 history_per_slot[slot] <= '0;
+        end else if (repair_enable) begin
+            history_per_slot[repair_slot] <= repaired_history;
         end else if (update_enable) begin
             history_per_slot[update_slot] <=
                 {history_per_slot[update_slot][HISTORY_LENGTH-2:0], update_taken};
@@ -188,8 +203,13 @@ module tournament_predictor #(
     ) lht (
         .clock(clock), .reset(reset),
         .read_pc(fetch_pc), .local_history(local_history_now),
-        .update_enable(execute_conditional_branch_resolved),
-        .update_pc(execute_pc), .update_taken(execute_actual_taken)
+        .update_enable(fetch_shift_history_enable),
+        .update_pc(fetch_pc), .update_taken(fetch_shift_history_value),
+        .repair_enable(execute_redirect),
+        .repair_pc(execute_pc),
+        .repair_snapshot(execute_local_history),
+        .repair_was_conditional_branch(execute_is_conditional_branch),
+        .repair_actual_taken(execute_actual_taken)
     );
 
     global_history_register #(.HISTORY_LENGTH(HISTORY_LENGTH)) ghr (

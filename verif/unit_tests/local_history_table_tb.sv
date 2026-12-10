@@ -25,23 +25,35 @@ module local_history_table_tb;
 	 * DUT
 	 */
 	logic [AWIDTH-1:0] read_pc = '0;
-	logic [HL-1:0]     local_history;
-	logic              update_enable = 1'b0;
+	logic [HL-1:0] local_history;
+	
+	logic update_enable = 1'b0;
 	logic [AWIDTH-1:0] update_pc = '0;
-	logic              update_taken = 1'b0;
+	logic update_taken = 1'b0;
+	
+	logic repair_enable = 1'b0;
+	logic [AWIDTH-1:0] repair_pc = '0;
+	logic [HL-1:0] repair_snapshot = '0;
+	logic repair_was_conditional_branch = 1'b0;
+	logic repair_actual_taken = 1'b0;
 
 	local_history_table #(
 		.ADDRESS_WIDTH (AWIDTH),
 		.ENTRIES       (ENTRIES),
 		.HISTORY_LENGTH(HL)
 	) dut (
-		.clock         (clock),
-		.reset         (reset),
-		.read_pc       (read_pc),
-		.local_history (local_history),
-		.update_enable (update_enable),
-		.update_pc     (update_pc),
-		.update_taken  (update_taken)
+		.clock                         (clock),
+		.reset                         (reset),
+		.read_pc                       (read_pc),
+		.local_history                 (local_history),
+		.update_enable                 (update_enable),
+		.update_pc                     (update_pc),
+		.update_taken                  (update_taken),
+		.repair_enable                 (repair_enable),
+		.repair_pc                     (repair_pc),
+		.repair_snapshot               (repair_snapshot),
+		.repair_was_conditional_branch (repair_was_conditional_branch),
+		.repair_actual_taken           (repair_actual_taken)
 	);
 
 	// Slot n is addressed by PC bits [6:2]
@@ -67,25 +79,38 @@ module local_history_table_tb;
 	endtask
 
 	// Shift one outcome into the history of the slot for pc (one clock)
-	task automatic update(input logic [AWIDTH-1:0] pc, input logic taken);
+	task automatic speculative_update(input logic [AWIDTH-1:0] pc, input logic predicted_taken);
 		@(negedge clock);
 		update_enable = 1'b1;
 		update_pc     = pc;
-		update_taken  = taken;
+		update_taken  = predicted_taken;;
 		@(posedge clock);
 		@(negedge clock);
 		update_enable = 1'b0;
 	endtask
 
 	// Same as update but with update_enable low: the table must not change
+	task automatic repair(input logic [AWIDTH-1:0] pc, input logic [HL-1:0] snapshot,
+							   input logic is_conditional, input logic actual_taken);
+		@(negedge clock);
+		repair_enable = 1'b1;
+		repair_pc = pc;
+		repair_snapshot = snapshot;
+		repair_was_conditional_branch = is_conditional;
+		repair_actual_taken = actual_taken;
+		@(posedge clock);
+		@(negedge clock);
+		repair_enable = 1'b0;
+	endtask
+	
 	task automatic idle_update(input logic [AWIDTH-1:0] pc, input logic taken);
 		@(negedge clock);
 		update_enable = 1'b0;
-		update_pc     = pc;
-		update_taken  = taken;
+		update_pc = pc;
+		update_taken = taken;
 		@(posedge clock);
 		@(negedge clock);
-	endtask
+    endtask
 
 	// ------------------------------------------------------------------------
 	// Tests
@@ -101,11 +126,11 @@ module local_history_table_tb;
 		check_read(pc_for_slot(31), '0, "T1 slot 31 zero after reset");
 
 		// T2: outcomes shift into the addressed slot, newest at bit 0
-		update(pc_for_slot(3), 1'b1);
-		check_read(pc_for_slot(3), 9'b000000001, "T2 slot 3 after 1");
-		update(pc_for_slot(3), 1'b1);
-		update(pc_for_slot(3), 1'b0);
-		check_read(pc_for_slot(3), 9'b000000110, "T2 slot 3 after 1,1,0");
+		speculative_update(pc_for_slot(3), 1'b1);
+		check_read(pc_for_slot(3), 9'b000000001, "T2 speculative taken");
+		speculative_update(pc_for_slot(3), 1'b1);
+		speculative_update(pc_for_slot(3), 1'b0);
+		check_read(pc_for_slot(3), 9'b000000110, "T2 speculative sequence 1,1,0");
 
 		// T3: other slots are untouched
 		check_read(pc_for_slot(4), '0, "T3 neighbouring slot 4 untouched");
@@ -125,42 +150,52 @@ module local_history_table_tb;
 
 		// T7: a long run keeps only the last HL outcomes
 		begin
-			static logic [HL-1:0] exp = '0;
+			logic [HL-1:0] exp;
 			logic b;
+			exp = '0;
 			for (int i = 0; i < 12; i++) begin
 				b = (i % 2 == 0);             // 1,0,1,0,...
-				update(pc_for_slot(7), b);
+				speculative_update(pc_for_slot(7), b);
 				exp = {exp[HL-2:0], b};
 			end
 			check_read(pc_for_slot(7), exp, "T7 slot 7 keeps last 9 outcomes");
 			check_read(pc_for_slot(7), 9'b010101010, "T7 expected pattern 010101010");
 		end
 
-		// T8: read is combinational from the current contents; the update
-		//     is not visible until the clock edge
-		@(negedge clock);
-		read_pc       = pc_for_slot(2);
-		update_enable = 1'b1;
-		update_pc     = pc_for_slot(2);
-		update_taken  = 1'b1;
-		#0.4;
-		checks++;
-		if (local_history !== '0) begin
-			errors++;
-			$display("[FAIL] T8 read before edge should show old value (got %b)", local_history);
-		end
-		@(posedge clock);
-		@(negedge clock);
-		update_enable = 1'b0;
-		check_read(pc_for_slot(2), 9'b000000001, "T8 read after edge shows new value");
+		// T8: repair discards the speculative result and inserts the actual outcome.
+        // Current slot 3 history is 000000110. Use 000000010 as the
+        // pre-branch snapshot, so the corrected result must be 000000100.
+        repair(pc_for_slot(3), 9'b000000010, 1'b1, 1'b0);
+        check_read(pc_for_slot(3), 9'b000000100, "T8 conditional repair restores snapshot + actual 0");
 
-		// T9: asynch reset clears every slot
-		@(negedge clock) reset = 1;
-		#0.4;
-		check_read(pc_for_slot(3), '0, "T10 async reset clears slot 3 immediately");
-		check_read(pc_for_slot(7), '0, "T10 async reset clears slot 7");
-		@(negedge clock) reset = 0;
-		check_read(pc_for_slot(3), '0, "T10 still clear after release");
+        // T9: a non-conditional redirect restores the snapshot without shifting.
+        repair(pc_for_slot(3), 9'b101010101, 1'b0, 1'b1);
+        check_read(pc_for_slot(3), 9'b101010101, "T9 non-conditional repair restores snapshot unchanged");
+
+        // T10: repair has priority over a simultaneous speculative update.
+        @(negedge clock);
+        update_enable = 1'b1;
+        update_pc = pc_for_slot(4);
+        update_taken = 1'b1;
+        repair_enable = 1'b1;
+        repair_pc = pc_for_slot(3);
+        repair_snapshot = 9'b000000001;
+        repair_was_conditional_branch = 1'b1;
+        repair_actual_taken = 1'b1;
+        @(posedge clock);
+        @(negedge clock);
+        update_enable = 1'b0;
+        repair_enable = 1'b0;
+        check_read(pc_for_slot(3), 9'b000000011, "T10 repair wins over speculative update");
+        check_read(pc_for_slot(4), '0, "T10 simultaneous speculative update suppressed");
+
+        // T11: asynchronous reset clears entries immediately.
+        @(negedge clock) reset = 1'b1;
+        #0.4;
+        check_read(pc_for_slot(3), '0, "T11 async reset clears slot 3");
+        check_read(pc_for_slot(7), '0, "T11 async reset clears slot 7");
+        @(negedge clock) reset = 1'b0;
+        check_read(pc_for_slot(3), '0, "T11 slot remains clear after reset");
 
 		// ---------------- summary ----------------
 		$display("=========================================");

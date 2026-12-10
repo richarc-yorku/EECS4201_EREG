@@ -101,8 +101,12 @@ module tournament_predictor_tb;
 			execute_global_prediction     = fetch_global_prediction;
 			execute_is_conditional_branch = 1'b1;
 			execute_conditional_branch_resolved = 1'b1;
+			fetch_shift_history_enable    = 1'b1;
+			fetch_shift_history_value     = taken;
 		end
 		@(negedge clk);
+		fetch_shift_history_enable          = 1'b0;
+		fetch_shift_history_value           = 1'b0;
 		execute_conditional_branch_resolved = 1'b0;
 		execute_is_conditional_branch       = 1'b0;
 	endtask
