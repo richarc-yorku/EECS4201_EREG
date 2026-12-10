@@ -3,11 +3,8 @@ GOALS
 	consistent variable names (use constants file)
 
 ToDo
-	update and test synthesis file
-	
+	final synthesis simulation
 	tuning branch predictor modules
-	final benchmarks/simulation(chip size)
-	documentation for presentation (finish doc and slideshow)
 
 DONE
 	tournament predictor implemented and merged into rv_core
@@ -18,3 +15,5 @@ DONE
 	core verified against the no-predictor baseline (73 programs, 100 random programs, rv32ui 38/38)
 	fix, test and finalize to implement tournament predictor modules
 	finish Unit Tests
+	final benchmarks
+	documentation for presentation (finish doc and slideshow)
