@@ -303,7 +303,7 @@ module branch_logic_control #(
 		// inputs
 		.opcode_i(execute_opcode),
 		.funct3_i(executeFunct3),
-		.rs1_i(execute_opcode),
+		.rs1_i(execute_op1),
 		.rs2_i(execute_op2),
 	    // outputs
 		.breq_o(branch_eq),
