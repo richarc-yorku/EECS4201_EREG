@@ -26,7 +26,8 @@ module rv_core #(
     localparam int BHT_ENTRIES = 512;
     localparam int GHIST_W = $clog2(BHT_ENTRIES);
     localparam int LHT_ENTRIES = 32;
-    // 1: BHT indexed by local history (LHT). 0: indexed by global history (GHSR).
+    // No longer used: direction prediction is now done by tournament_predictor
+    // (local + global + chooser). Kept so the branch_logic port connection still compiles.
     localparam bit USE_LOCAL_HISTORY = 1'b0;
 
     // ---------- FETCH STAGE ----------- //
@@ -41,6 +42,8 @@ module rv_core #(
     logic [AWIDTH-1:0] fetch_prediction_target;
     logic [GHIST_W-1:0] fetch_ghist;
     logic [GHIST_W-1:0] fetch_lhist;
+    // Each predictor's own guess for the branch being fetched (1 = taken).
+    // Carried down the pipeline so the chooser can later check who was right.
     logic fetch_pred_local, fetch_pred_global;
 
     // Predicted redirects happen in Fetch without flushing.
@@ -78,6 +81,7 @@ module rv_core #(
     logic [AWIDTH-1:0] d_prediction_target;
     logic [GHIST_W-1:0] d_ghist;
     logic [GHIST_W-1:0] d_lhist;
+    // Fetch/Decode copies of the two guesses (the "note" travelling with the branch).
     logic d_pred_local, d_pred_global;
 
     always_ff @(posedge clk) begin
@@ -88,6 +92,8 @@ module rv_core #(
             d_prediction_target <= '0;
             d_ghist <= '0;
             d_lhist <= '0;
+            // Bubble in Decode: clear the note so a discarded branch's guesses
+            // can never reach Execute and train the chooser.
             d_pred_local <= 1'b0;
             d_pred_global <= 1'b0;
         end
@@ -98,6 +104,8 @@ module rv_core #(
             d_prediction_target <= fetch_prediction_target;
             d_ghist <= fetch_ghist;
             d_lhist <= fetch_lhist;
+            // Capture both guesses when the instruction moves into Decode.
+            // Inside !stall, so a stalled branch keeps its own note.
             d_pred_local <= fetch_pred_local;
             d_pred_global <= fetch_pred_global;
         end
@@ -216,6 +224,7 @@ module rv_core #(
     logic [AWIDTH-1:0] e_prediction_target;
     logic [GHIST_W-1:0] e_ghist;
     logic [GHIST_W-1:0] e_lhist;
+    // Decode/Execute copies of the two guesses. Used at Execute to train the chooser.
     logic e_pred_local, e_pred_global;
     logic [2:0] e_funct3;
     logic [6:0] e_opcode;
@@ -235,6 +244,7 @@ module rv_core #(
             e_prediction_target <= '0;
             e_ghist <= '0;
             e_lhist <= '0;
+            // Start with no recorded guesses after reset.
             e_pred_local <= 1'b0;
             e_pred_global <= 1'b0;
             e_funct3 <= '0;
@@ -253,6 +263,7 @@ module rv_core #(
             e_prediction_target <= (flush || stall) ? '0 : d_prediction_target;
             e_ghist <= d_ghist;
             e_lhist <= d_lhist;
+            // Move the note forward one stage, alongside the history snapshots.
             e_pred_local <= d_pred_local;
             e_pred_global <= d_pred_global;
             e_funct3 <= d_funct3;
@@ -344,6 +355,7 @@ module rv_core #(
         .prediction_target(fetch_prediction_target),
         .fetch_ghist(fetch_ghist),
         .fetch_lhist(fetch_lhist),
+        // New outputs: what the local and global predictors each guessed at Fetch.
         .fetch_pred_local(fetch_pred_local),
         .fetch_pred_global(fetch_pred_global),
         .fetch_accept(!stall && !flush),
@@ -359,6 +371,8 @@ module rv_core #(
         .executeprediction_target(e_prediction_target),
         .execute_ghist(e_ghist),
         .execute_lhist(e_lhist),
+        // New inputs: the same two guesses, returned at Execute so the
+        // chooser can see who was right.
         .execute_pred_local(e_pred_local),
         .execute_pred_global(e_pred_global),
         .redirect(execute_redirect),
