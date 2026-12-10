@@ -19,10 +19,10 @@
  *
  * Execute resolution:
  *   - Fetch: an accepted conditional branch shifts the global history
- *     speculatively with its predicted direction. Execute: a redirect
- *     restores it from the checkpoint. Conditional branches train the
- *     counters they were predicted from (PC XOR the history snapshot).
- *     The local history is non-speculative.
+ *     and local history speculatively with its predicted direction. 
+ *   - Execute: a redirect restores it from the checkpoint. Conditional 
+ *     branches train the counters they were predicted from 
+ *     (PC XOR the history snapshot).
  *   - Taken branches and jumps update the BTB.
  *   - Calls/returns update the RAS.
  *   - A redirect is generated only when the execute-stage result differs

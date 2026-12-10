@@ -4,19 +4,16 @@
  * Tournament branch direction predictor 
  * Implemented design of Alpha 21264 as described in Madhu Mutyam's lectures on Advanced Branch Prediction Techniques
  *
- * Two predictors (local and global) run side by side.
- *  
  *
- *  The better one is chosen
- *  The sub modules:
-
+ *   Sub modules:
  *   LHT - local_history_table.sv        
  *   LPT - prediction_table.sv    
  *   GHR - global_history_register.sv   
  *   GPT - prediction_table.sv   
  *   CPT - prediction_table.sv   
- * If local and global agree - common answer
- * Else CPT decides
+ 
+ *   If local and global agree - common answer
+ *   Else CPT decides
  */
  
 `include "constants.svh"
