@@ -1,0 +1,76 @@
+<mxfile host="Electron" agent="Claude">
+  <diagram name="Module Tree" id="module-tree">
+    <mxGraphModel dx="2054" dy="1209" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=16;" value="&lt;b&gt;EREG Module hierarchy: branch prediction&lt;/b&gt;" vertex="1">
+          <mxGeometry height="30" width="600" x="40" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="rv" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" value="&lt;b&gt;rv_core&lt;/b&gt;&lt;br&gt;&lt;i&gt;top level, source not uploaded&lt;/i&gt;" vertex="1">
+          <mxGeometry height="56" width="260" x="40" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="blc" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" value="&lt;b&gt;branch_logic_control&lt;/b&gt;&lt;br&gt;&lt;i&gt;branch_logic_control.sv&lt;/i&gt;" vertex="1">
+          <mxGeometry height="56" width="260" x="40" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="head" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;branch_logic_control_head&lt;/b&gt;&lt;br&gt;instance: branchComparator&lt;br&gt;&lt;i&gt;branch_logic_control.sv&lt;/i&gt;" vertex="1">
+          <mxGeometry height="70" width="190" x="40" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="tour" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" value="&lt;b&gt;tournament_predictor&lt;/b&gt;&lt;br&gt;instance: tournament&lt;br&gt;&lt;i&gt;tournament_predictor.sv&lt;/i&gt;" vertex="1">
+          <mxGeometry height="70" width="200" x="260" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="btb" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;btb&lt;/b&gt;&lt;br&gt;instance: targetBuffer&lt;br&gt;&lt;i&gt;branch_logic_control.sv&lt;/i&gt;" vertex="1">
+          <mxGeometry height="70" width="180" x="500" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="ras" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="&lt;b&gt;ras&lt;/b&gt;&lt;br&gt;instance: returnStack&lt;br&gt;&lt;i&gt;branch_logic_control.sv&lt;/i&gt;" vertex="1">
+          <mxGeometry height="70" width="110" x="720" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="lht" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="&lt;b&gt;local_history_table&lt;/b&gt;&lt;br&gt;instance: lht&lt;br&gt;&lt;i&gt;tournament_predictor.sv&lt;/i&gt;" vertex="1">
+          <mxGeometry height="70" width="120" x="40" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="ghr" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="&lt;b&gt;global_history_register&lt;/b&gt;&lt;br&gt;instance: ghr&lt;br&gt;&lt;i&gt;tournament_predictor.sv&lt;/i&gt;" vertex="1">
+          <mxGeometry height="70" width="120" x="170" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="lpt" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="&lt;b&gt;prediction_table&lt;/b&gt;&lt;br&gt;instance: lpt&lt;br&gt;&lt;i&gt;tournament_predictor.sv&lt;/i&gt;" vertex="1">
+          <mxGeometry height="70" width="120" x="300" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="gpt" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="&lt;b&gt;prediction_table&lt;/b&gt;&lt;br&gt;instance: gpt&lt;br&gt;&lt;i&gt;tournament_predictor.sv&lt;/i&gt;" vertex="1">
+          <mxGeometry height="70" width="120" x="430" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="cpt" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" value="&lt;b&gt;prediction_table&lt;/b&gt;&lt;br&gt;instance: cpt&lt;br&gt;&lt;i&gt;tournament_predictor.sv&lt;/i&gt;" vertex="1">
+          <mxGeometry height="70" width="120" x="560" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="e_rv_blc" edge="1" parent="1" source="rv" style="edgeStyle=elbowEdgeStyle;elbow=vertical;rounded=0;html=1;endArrow=none;" target="blc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_blc_head" edge="1" parent="1" source="blc" style="edgeStyle=elbowEdgeStyle;elbow=vertical;rounded=0;html=1;endArrow=none;" target="head">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_blc_tour" edge="1" parent="1" source="blc" style="edgeStyle=elbowEdgeStyle;elbow=vertical;rounded=0;html=1;endArrow=none;" target="tour">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_blc_btb" edge="1" parent="1" source="blc" style="edgeStyle=elbowEdgeStyle;elbow=vertical;rounded=0;html=1;endArrow=none;" target="btb">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_blc_ras" edge="1" parent="1" source="blc" style="edgeStyle=elbowEdgeStyle;elbow=vertical;rounded=0;html=1;endArrow=none;" target="ras">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_tour_lht" edge="1" parent="1" source="tour" style="edgeStyle=elbowEdgeStyle;elbow=vertical;rounded=0;html=1;endArrow=none;" target="lht">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_tour_ghr" edge="1" parent="1" source="tour" style="edgeStyle=elbowEdgeStyle;elbow=vertical;rounded=0;html=1;endArrow=none;" target="ghr">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_tour_lpt" edge="1" parent="1" source="tour" style="edgeStyle=elbowEdgeStyle;elbow=vertical;rounded=0;html=1;endArrow=none;" target="lpt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_tour_gpt" edge="1" parent="1" source="tour" style="edgeStyle=elbowEdgeStyle;elbow=vertical;rounded=0;html=1;endArrow=none;" target="gpt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_tour_cpt" edge="1" parent="1" source="tour" style="edgeStyle=elbowEdgeStyle;elbow=vertical;rounded=0;html=1;endArrow=none;" target="cpt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
