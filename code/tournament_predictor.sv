@@ -13,10 +13,10 @@
  *  The sub modules:
 
  *   LHT - local_history_table.sv        
- *   LPT - local_prediction_table.sv    
+ *   LPT - prediction_table.sv    
  *   GHR - global_history_register.sv   
- *   GPT - global_prediction_table.sv   
- *   CPT - choice_prediction_table.sv   
+ *   GPT - prediction_table.sv   
+ *   CPT - prediction_table.sv   
  * If local and global agree - common answer
  * Else CPT decides
  */
@@ -53,6 +53,22 @@ module tournament_predictor #(
 );
     logic [HISTORY_LENGTH-1:0] global_history_now, local_history_now;
     logic local_prediction, global_prediction, trust_global_predictor;
+	
+	localparam int INDEX_WIDTH = $clog2(COUNTER_TABLE_ENTRIES);
+	logic [INDEX_WIDTH-1:0] local_lookup_index, local_update_index;
+	logic [INDEX_WIDTH-1:0] global_lookup_index, global_update_index;
+
+	assign local_lookup_index  = fetch_pc[INDEX_WIDTH+1:2] ^ local_history_now;
+	assign local_update_index  = execute_pc[INDEX_WIDTH+1:2] ^ execute_local_history;
+
+	assign global_lookup_index = fetch_pc[INDEX_WIDTH+1:2] ^ global_history_now;
+	assign global_update_index = execute_pc[INDEX_WIDTH+1:2] ^ execute_global_history;
+	
+	logic [INDEX_WIDTH-1:0] choice_lookup_index;
+	logic [INDEX_WIDTH-1:0] choice_update_index;
+
+	assign choice_lookup_index = global_history_now;
+	assign choice_update_index = execute_global_history;
 
     local_history_table #(
         .ADDRESS_WIDTH(ADDRESS_WIDTH), .ENTRIES(LOCAL_HISTORY_ENTRIES), .HISTORY_LENGTH(HISTORY_LENGTH)
@@ -73,27 +89,26 @@ module tournament_predictor #(
         .global_history(global_history_now)
     );
 
-    local_prediction_table #(.ADDRESS_WIDTH(ADDRESS_WIDTH), .ENTRIES(COUNTER_TABLE_ENTRIES)) lpt (
+    prediction_table #(.ENTRIES(COUNTER_TABLE_ENTRIES), .RESET_VALUE(2'b01)) lpt (
         .clock(clock), .reset(reset),
-        .fetch_pc(fetch_pc), .local_history(local_history_now), .local_prediction(local_prediction),
-        .update_enable(execute_conditional_branch_resolved), .update_pc(execute_pc),
-        .update_local_history(execute_local_history), .update_taken(execute_actual_taken)
+        .lookup_index(local_lookup_index), .prediction_o(local_prediction),
+		.update_enable(execute_conditional_branch_resolved), .update_index(local_update_index),
+		.update_taken(execute_actual_taken)
     );
 
-    global_prediction_table #(.ADDRESS_WIDTH(ADDRESS_WIDTH), .ENTRIES(COUNTER_TABLE_ENTRIES)) gpt (
+    prediction_table #(.ENTRIES(COUNTER_TABLE_ENTRIES), .RESET_VALUE(2'b01)) gpt (
         .clock(clock), .reset(reset),
-        .fetch_pc(fetch_pc), .global_history(global_history_now), .global_prediction(global_prediction),
-        .update_enable(execute_conditional_branch_resolved), .update_pc(execute_pc),
-        .update_global_history(execute_global_history), .update_taken(execute_actual_taken)
+        .lookup_index(global_lookup_index), .prediction_o(global_prediction),
+		.update_enable(execute_conditional_branch_resolved), .update_index(global_update_index),
+		.update_taken(execute_actual_taken)
     );
 
-    choice_prediction_table #(.ENTRIES(COUNTER_TABLE_ENTRIES)) cpt (
+    prediction_table #(.ENTRIES(COUNTER_TABLE_ENTRIES), .RESET_VALUE(2'b01)) cpt (
         .clock(clock), .reset(reset),
-        .read_index(global_history_now), .trust_global_predictor(trust_global_predictor),
-        .learn_enable(execute_conditional_branch_resolved &&
+		.lookup_index(choice_lookup_index), .prediction_o(trust_global_predictor),
+        .update_enable(execute_conditional_branch_resolved &&
                       (execute_local_prediction != execute_global_prediction)),
-        .learn_index(execute_global_history),
-        .global_predictor_was_right(execute_global_prediction == execute_actual_taken)
+        .update_index(choice_update_index), .update_taken(execute_global_prediction == execute_actual_taken)
     );
 
     assign final_prediction = (local_prediction == global_prediction) ? global_prediction
