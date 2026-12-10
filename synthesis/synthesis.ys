@@ -1,26 +1,11 @@
-# ==============================================================================
-# Yosys synthesis script for rv_core (5-stage RV32I core with branch prediction)
-# Run from the project root:   yosys -c synthesis/synthesis.ys
-# Needs a Yosys build with the yosys-slang plugin (e.g. OSS CAD Suite).
-# ==============================================================================
+#!/bin/bash
 
-# SystemVerilog front end
 plugin -i slang
 
-# Include path for constants.svh
+# first setup the include paths
 verilog_defaults -add -Icode/
 
-# ------------------------------------------------------------------------------
-# Source files. Every module used by rv_core must be listed, otherwise
-# hierarchy -check fails with "module not found".
-#   tournament_predictor.sv  LHT, GHR, prediction_table (LPT/GPT/CPT), tournament_predictor
-#   branch_logic_control.sv  comparator, BTB, RAS, branch_logic_control
-# MEM_DEPTH (bytes) sizes main_memory.sv. Keep it small: the memory is inside
-# rv_core and its flip-flops count toward the area. Use the same value when
-# synthesizing the base CPU so the comparison is fair.
-# (Do not put comments inside the list below: it is one long command.)
-# ------------------------------------------------------------------------------
-read_slang -Icode -DMEM_DEPTH=4096 \
+read_slang -Icode \
     code/branch_control.sv \
     code/decode.sv \
     code/execute.sv \
@@ -33,29 +18,29 @@ read_slang -Icode -DMEM_DEPTH=4096 \
     code/register_file.sv \
     code/stall_flush_logic.sv \
     code/writeback.sv \
+    code/local_prediction_table.sv \
+    code/local_history_table.sv \
+    code/global_history_register.sv \
+    code/global_prediction_table.sv \
+    code/choice_prediction_table.sv \
     code/tournament_predictor.sv \
     code/branch_logic_control.sv \
-    code/rv_core.sv
-
-echo on
-# Check that every module is found and rv_core is the top
-hierarchy -check -top rv_core
-# Block diagram of the design (writes rv_core_show.dot)
-show -format dot -prefix rv_core_show rv_core
-# Always blocks -> logic and flip-flops
-proc; opt
-# Arrays (tables, BTB, RAS, register file, memory) -> logic
-memory; opt
-fsm; opt
-techmap; opt
-# One flat netlist so the totals cover everything
-flatten; opt
-# Map onto sky130 standard cells
-dfflibmap -liberty synthesis/sky130nm.lib
-abc -liberty synthesis/sky130nm.lib
-setundef -zero
-# Gate-level outputs
-write_verilog synth.v
-write_json synth.json
-# Cell counts and chip area (um^2) for the final comparison
-stat -liberty synthesis/sky130nm.lib
+    code/rv_core.sv 
+    
+    echo on
+    hierarchy -check -top rv_core
+    select -module rv_core
+    select t:*
+    select -clear
+    show -format dot -prefix rv_core_show rv_core
+    proc; opt
+    memory; opt
+    fsm; opt
+    techmap; opt 
+    flatten; opt
+    dfflibmap -liberty synthesis/sky130nm.lib
+    abc -liberty synthesis/sky130nm.lib
+    setundef -zero
+    write_verilog synth.v
+    write_json synth.json
+    stat
