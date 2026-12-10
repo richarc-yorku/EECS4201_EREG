@@ -5,7 +5,6 @@ GOALS
 ToDo
 	update and test synthesis file
 	
-	finish Unit Tests
 	tuning branch predictor modules
 	final benchmarks/simulation(chip size)
 	documentation for presentation (finish doc and slideshow)
@@ -18,3 +17,4 @@ DONE
 	synthesis.ys lists all predictor files (branch_logic_control.sv + 6 new files)
 	core verified against the no-predictor baseline (73 programs, 100 random programs, rv32ui 38/38)
 	fix, test and finalize to implement tournament predictor modules
+	finish Unit Tests
