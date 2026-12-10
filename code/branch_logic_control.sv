@@ -357,7 +357,7 @@ module branch_logic_control #(
     end
 
     assign update_his = execute_val && conditional_branch_yn;
-    assign update_btb = execute_val && (jal_yn || jalr_yn || (conditional_branch_yn && actual_taken));
+    assign update_btb = execute_val && (jalr_yn || (conditional_branch_yn && actual_taken));
 
     // All direction-prediction logic lives in tournament_predictor:
     // the local and global histories, both counter tables and the chooser.
