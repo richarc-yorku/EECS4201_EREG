@@ -2,7 +2,7 @@
 
 /*
  * Tournament branch direction predictor 
- * Implemented design of https://www.scribd.com/document/492358335/lec22
+ * Implemented design of Alpha 21264 as described in Madhu Mutyam's lectures on Advanced Branch Prediction Techniques
  *
  * Two predictors (local and global) run side by side.
  *  

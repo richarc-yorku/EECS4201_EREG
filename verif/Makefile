@@ -334,7 +334,7 @@ help:
 	@echo "  make sim-all                                   (Sweeps ALL subdirectories in verif/tests/)"
 	@echo "  make run-all                                   (Alias for make sim-all if TEST_DIR is omitted)"
 	@echo "  make sim TEST_DIR=<folder_name>                (Runs ALL .x files in tests/<folder_name>/)"
-	@echo "  make sim TEST_DIR=<folder_name> TEST=<name>    (Runs tests/<folder_name>/<name>.x)"
+	@echo "  make sim TEST_DIR=<folder_name> TEST=<name>    (Runs a single test: tests/<folder_name>/<name>.x)"
 	@echo "  make benchmark FILENAME=<name>                 (Compiles /verif/bmarks/<name>.c into tests/perf-bmarks/<name>.x)"
 	@echo "  	                                             without FILENAME it will compile every .c file in bmarks)"
 	@echo "  make unit FILENAME=<name>                      (Runs /verif/unit_tests/<name>.sv)"
