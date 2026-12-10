@@ -29,7 +29,7 @@
  *     from the prediction carried alongside that instruction.
  */
 `include "constants.svh"
-
+/*
 // =======================----------===========================================----------====================
 // Branch Logic Control Head
 // =======================----------===========================================----------====================
@@ -55,6 +55,8 @@ module branch_logic_control_head #(
         end
     end
 endmodule : branch_logic_control_head
+*/
+
 
 // =======================----------===========================================----------====================
 // Branch Target Buffer
