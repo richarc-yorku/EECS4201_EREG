@@ -58,17 +58,17 @@ module tournament_predictor #(
 	logic [INDEX_WIDTH-1:0] local_lookup_index, local_update_index;
 	logic [INDEX_WIDTH-1:0] global_lookup_index, global_update_index;
 
-	assign local_lookup_index  = fetch_pc[INDEX_WIDTH+1:2] ^ local_history_now;
+	assign local_lookup_index  = fetch_pc[INDEX_WIDTH+1:2]   ^ local_history_now;
 	assign local_update_index  = execute_pc[INDEX_WIDTH+1:2] ^ execute_local_history;
 
-	assign global_lookup_index = fetch_pc[INDEX_WIDTH+1:2] ^ global_history_now;
+	assign global_lookup_index = fetch_pc[INDEX_WIDTH+1:2]   ^ global_history_now;
 	assign global_update_index = execute_pc[INDEX_WIDTH+1:2] ^ execute_global_history;
 	
 	logic [INDEX_WIDTH-1:0] choice_lookup_index;
 	logic [INDEX_WIDTH-1:0] choice_update_index;
 
-	assign choice_lookup_index = global_history_now;
-	assign choice_update_index = execute_global_history;
+	assign choice_lookup_index = fetch_pc[INDEX_WIDTH+1:2]   ^ global_history_now;
+	assign choice_update_index = execute_pc[INDEX_WIDTH+1:2] ^ execute_global_history;
 
     local_history_table #(
         .ADDRESS_WIDTH(ADDRESS_WIDTH), .ENTRIES(LOCAL_HISTORY_ENTRIES), .HISTORY_LENGTH(HISTORY_LENGTH)
