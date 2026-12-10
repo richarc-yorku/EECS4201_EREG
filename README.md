@@ -1,6 +1,6 @@
 # EECS-4201 EREG (Eric-Richard Engineering Group) Tournament Branch Predictor
 
-This project implements a 5-stage pipelined RISC-V (RV32I) processor in SystemVerilog and studies its branch prediction. The central focus is a tournament predictor that combines a local (per-branch history) predictor and a global (gshare-style) predictor, with a choice table that determines the output when the predictors disagree. Further implementation details can be found in /documentation.
+This project implements a 5-stage pipelined RISC-V (RV32I) processor in SystemVerilog and studies its branch prediction. The central focus is a tournament predictor that combines a local (per-branch history) predictor and a global (gshare-style) predictor, with a choice table that determines the output when the predictors disagree.
 
 ## Project structure
 There are three main directories: `code`, `verif` and `synthesis`.
@@ -57,23 +57,23 @@ Training and recovery:
 
 ## Verification
 
-The `verif` directory contains a Verilator-based testbench (`top_tb.sv`, driven by `tb_main_verilator.cpp`) and an course-provided official test bench (`rv_official_tb.sv`) used for `insn-bmarks` and grading. Programs are loaded from `.x` hex memory images, and the testbench prints cycle, stall, squash, CPI, branch, jump, and prediction-accuracy counters at the end of each run. The Makefile collects these into a single results log. Go to: "How to use this project" for more details on how to use this projects testbenches.
+The `verif` directory contains a Verilator-based testbench (`top_tb.sv`, driven by `tb_main_verilator.cpp`) and an course-provided official test bench (`rv_official_tb.sv`) used for `insn-bmarks` and grading. Programs are loaded from `.x` hex memory images, and the testbench prints cycle, stall, squash, CPI, branch, jump, and prediction-accuracy counters at the end of each run. The Makefile collects these into a single results log. View: "How to use this project" for more details on how to use project testbenches.
 
 ## Results
 
 All runs below pass. Each configuration was run on the same set of benchmarks. The full logs, including IPC and misprediction counts, are in `results.txt`. Cycle counts are shown for a selection of benchmarks:
 
-| Benchmark | No prediction | BTB only | Gshare (non-spec.) | Gshare (spec.) | Local | Tournament |
+| Benchmark | No prediction | BTB only | Gshare | Local | Tournament |
 |---|---|---|---|---|---|---|
-| Fibonacci | 516 | 266 | 276 | 276 | 284 | 284 |
-| branchFreq | 6290 | 5730 | 5826 | 5830 | 5522 | **5494** |
-| conditionalNest | 6669 | 6665 | 5525 | 5651 | 5415 | **5413** |
-| flipFlop | 2957 | 2955 | 2447 | 2447 | 2453 | **2449** |
-| random | 5257 | 4985 | 5013 | 5013 | 5025 | 5013 |
-| jump | 9233 | 7953 | 8089 | 7901 | 7731 | **7731** |
-| linearSearch__search | 12586 | **8996** | 9002 | 9000 | 9014 | 9004 |
-| bubbleSort__sort | 379404 | 332318 | 335672 | 338116 | 321894 | **321612** |
-| recursiveTree__tree | 57369 | **47135** | 47137 | 47137 | 47151 | 47141 |
+| Fibonacci | 516 | **266** | 276 | 284 | 284 |
+| branchFreq | 6290 | 5730 | 5830 | 5522 | **5494** |
+| conditionalNest | 6669 | 5525 | 5651 | 5415 | **5413** |
+| flipFlop | 2957 | 2955 | 2447 | 2453 | **2449** |
+| random | 5257 | 4985 | **5013** | 5025 | **5013** |
+| jump | 9233 | 7953 | 7901 | 7731 | **7731** |
+| linearSearch__search | 12586 | **8996** | 9000 | 9014 | 9004 |
+| bubbleSort__sort | 379404 | 332318 | 338116 | 321894 | **321612** |
+| recursiveTree__tree | 57369 | **47135** | 47137 | 47151 | 47141 |
 
 Key observations:
 - **Direction prediction matters most for branch-heavy code with irregular patterns.** On `conditionalNest` the tournament predictor reduces cycles by about 19% relative to no prediction, and on `bubbleSort__sort` by about 15%.
@@ -95,28 +95,28 @@ Key observations:
 Run everything from the `verif` directory. Results are appended to `verif/_results.txt`, and waveforms are saved to `verif/Sim/`.
 
 ```
-make sim-all                                              # Sweeps ALL subdirectories in verif/tests/
-make run-all                                              # Alias for make sim-all if TEST_DIR is omitted
-make sim TEST_DIR=<folder>                                # Runs ALL .x files in tests/<folder_name>/
-make sim TEST_DIR=<folder> TEST=<name>                    # Runs a single test: tests/<folder_name>/<name>.x
-make benchmark FILENAME=<name>                            # Compiles /verif/bmarks/<name>.c into tests/perf-bmarks/<name>.x
-                                                          # without <FILENAME> it will compile every .c file in bmarks
-make unit FILENAME=<name>                                 # Runs the unit test: /verif/unit_tests/<name>.sv
-                                                          # without <FILENAME> it will run every unit test in /verif/unit_tests/
-make clean                                                # Deletes obj_dir, Sim, results, and wave outputs
-make help                                                 # full list of targets and options
+make sim-all                                # Sweeps ALL subdirectories in verif/tests/
+make run-all                                # Alias for make sim-all if TEST_DIR is omitted
+make sim TEST_DIR=<folder>                  # Runs ALL .x files in tests/<folder_name>/
+make sim TEST_DIR=<folder> TEST=<name>      # Runs a single test: tests/<folder_name>/<name>.x
+make benchmark FILENAME=<name>              # Compiles /verif/bmarks/<name>.c into tests/perf-bmarks/<name>.x
+                                            # without <FILENAME> it will compile every .c file in bmarks
+make unit FILENAME=<name>                   # Runs the unit test: /verif/unit_tests/<name>.sv
+                                            # without <FILENAME> it will run every unit test in /verif/unit_tests/
+make clean                                  # Deletes obj_dir, Sim, results, and wave outputs
+make help                                   # full list of targets and options
 ```
 
 ### Optional runtime arguments
 These can be appended to `sim`, `run`, or `run-all`:
 
-- `DATA=<name>`        : loads `verif/data/<name>.x` into memory before the run
-- `DATA_ADDR=<hex>`    : byte address of the data image (default `01010000`)
-- `TIMEOUT=<cycles>`   : cycle limit before the run is aborted (default `2000`)
-- `DT=1` or `DT=2`     : enables more detailed waveform tracing
+- `DATA=<name>` : loads `verif/data/<name>.x` into memory before the run
+- `DATA_ADDR=<hex>` : byte address of the data image (default `01010000`)
+- `TIMEOUT=<cycles>` : cycle limit before the run is aborted (default `2000`)
+- `DT=1` or `DT=2` : enables more detailed waveform tracing
 
 ### Reproducing the performance results
-The performance benchmarks need larger timeouts and, for some, their input data:
+The performance benchmarks need larger timeouts and some require input data:
 
 ```
 make sim TEST_DIR=perf-bmarks/patterns TIMEOUT=20000
