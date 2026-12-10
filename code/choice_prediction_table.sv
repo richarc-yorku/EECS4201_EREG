@@ -8,7 +8,7 @@ module choice_prediction_table #(
     input  logic [$clog2(ENTRIES)-1:0] read_index,
     input  logic learn_enable,
     input  logic [$clog2(ENTRIES)-1:0] learn_index,
-    input  logic global_predictor_was_right
+    input  logic global_predictor_was_right,
     output logic trust_global_predictor,
 );
   
