@@ -41,6 +41,7 @@ module rv_core #(
     logic [AWIDTH-1:0] fetch_prediction_target;
     logic [GHIST_W-1:0] fetch_ghist;
     logic [GHIST_W-1:0] fetch_lhist;
+    logic fetch_pred_local, fetch_pred_global;
 
     // Predicted redirects happen in Fetch without flushing.
     // Execute redirects correct mispredictions and flush younger instructions.
@@ -77,6 +78,7 @@ module rv_core #(
     logic [AWIDTH-1:0] d_prediction_target;
     logic [GHIST_W-1:0] d_ghist;
     logic [GHIST_W-1:0] d_lhist;
+    logic d_pred_local, d_pred_global;
 
     always_ff @(posedge clk) begin
         if (reset || flush) begin
@@ -86,6 +88,8 @@ module rv_core #(
             d_prediction_target <= '0;
             d_ghist <= '0;
             d_lhist <= '0;
+            d_pred_local <= 1'b0;
+            d_pred_global <= 1'b0;
         end
         else if (!stall) begin
             d_insn <= f_insn;
@@ -94,6 +98,8 @@ module rv_core #(
             d_prediction_target <= fetch_prediction_target;
             d_ghist <= fetch_ghist;
             d_lhist <= fetch_lhist;
+            d_pred_local <= fetch_pred_local;
+            d_pred_global <= fetch_pred_global;
         end
     end
 
@@ -210,6 +216,7 @@ module rv_core #(
     logic [AWIDTH-1:0] e_prediction_target;
     logic [GHIST_W-1:0] e_ghist;
     logic [GHIST_W-1:0] e_lhist;
+    logic e_pred_local, e_pred_global;
     logic [2:0] e_funct3;
     logic [6:0] e_opcode;
     logic [DWIDTH-1:0] e_insn;
@@ -228,6 +235,8 @@ module rv_core #(
             e_prediction_target <= '0;
             e_ghist <= '0;
             e_lhist <= '0;
+            e_pred_local <= 1'b0;
+            e_pred_global <= 1'b0;
             e_funct3 <= '0;
             e_opcode <= '0;
         end
@@ -244,6 +253,8 @@ module rv_core #(
             e_prediction_target <= (flush || stall) ? '0 : d_prediction_target;
             e_ghist <= d_ghist;
             e_lhist <= d_lhist;
+            e_pred_local <= d_pred_local;
+            e_pred_global <= d_pred_global;
             e_funct3 <= d_funct3;
             e_opcode <= (flush || stall) ? '0 : d_opcode;
             e_insn <= (flush || stall) ? '0 : d_insn;
@@ -333,6 +344,8 @@ module rv_core #(
         .prediction_target(fetch_prediction_target),
         .fetch_ghist(fetch_ghist),
         .fetch_lhist(fetch_lhist),
+        .fetch_pred_local(fetch_pred_local),
+        .fetch_pred_global(fetch_pred_global),
         .fetch_accept(!stall && !flush),
         .execute_PC(e_pc),
         .execute_opcode(e_opcode),
@@ -346,6 +359,8 @@ module rv_core #(
         .executeprediction_target(e_prediction_target),
         .execute_ghist(e_ghist),
         .execute_lhist(e_lhist),
+        .execute_pred_local(e_pred_local),
+        .execute_pred_global(e_pred_global),
         .redirect(execute_redirect),
         .redirect_target(execute_redirect_target)
     );
