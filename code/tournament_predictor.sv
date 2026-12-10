@@ -103,7 +103,7 @@ module tournament_predictor #(
 		.update_taken(execute_actual_taken)
     );
 
-    prediction_table #(.ENTRIES(COUNTER_TABLE_ENTRIES), .RESET_VALUE(2'b01)) cpt (
+    prediction_table #(.ENTRIES(COUNTER_TABLE_ENTRIES), .RESET_VALUE(2'b10)) cpt (
         .clock(clock), .reset(reset),
 		.lookup_index(choice_lookup_index), .prediction_o(trust_global_predictor),
         .update_enable(execute_conditional_branch_resolved &&
