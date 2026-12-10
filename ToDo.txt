@@ -3,7 +3,6 @@ GOALS
 	consistent variable names (use constants file)
 
 ToDo
-	final synthesis simulation
 	tuning branch predictor modules
 
 DONE
@@ -17,3 +16,4 @@ DONE
 	finish Unit Tests
 	final benchmarks
 	documentation for presentation (finish doc and slideshow)
+	final synthesis simulation
