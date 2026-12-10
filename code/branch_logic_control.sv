@@ -1,24 +1,28 @@
 
+
 /*
  * Module: branch_logic_control
  *
  * Central branch prediction and resolution unit for rv_core.
- * Contains the branch comparator, GHSR, LHT, BHT, BTB and RAS.
+ * Contains the branch comparator, the tournament direction predictor
+ * (tournament_predictor.sv), BTB and RAS.
  *
- * BHT indexing is selected by USE_LOCAL_HISTORY: PC XOR local history
- * (LHT) when set, PC XOR global history (GHSR) when clear.
+ * Direction (conditional branches): tournament_predictor combines a local
+ * predictor (LHT + LPT) and a global predictor (GHR + GPT); the choice
+ * table (CPT) picks between them when they disagree.
  *
  * Fetch lookup:
- *   - Conditional branches use the BHT direction and BTB target.
+ *   - Conditional branches use the tournament direction and BTB target.
  *   - JAL uses its immediate target directly.
  *   - JALR returns prefer the RAS, then fall back to the BTB.
  *   - Other JALR instructions use the BTB.
  *
  * Execute resolution:
- *   - Fetch: an accepted conditional branch shifts GHSR speculatively with its
- *     predicted direction. Execute: a redirect restores GHSR from the
- *     checkpoint. Conditional branches train the BHT entry they were
- *     predicted from (PC XOR the history checkpoint). LHT is non-speculative.
+ *   - Fetch: an accepted conditional branch shifts the global history
+ *     speculatively with its predicted direction. Execute: a redirect
+ *     restores it from the checkpoint. Conditional branches train the
+ *     counters they were predicted from (PC XOR the history snapshot).
+ *     The local history is non-speculative.
  *   - Taken branches and jumps update the BTB.
  *   - Calls/returns update the RAS.
  *   - A redirect is generated only when the execute-stage result differs
@@ -51,122 +55,6 @@ module branch_logic_control_head #(
         end
     end
 endmodule : branch_logic_control_head
-
-// =======================----------===========================================----------====================
-// GHSR - Global History Shift Register
-// =======================----------===========================================----------====================
-module ghsr #(
-    parameter int N = 4
-)(
-    input  logic clock,
-    input  logic reset,
-    input  logic shift_enable,      // speculative shift at fetch
-    input  logic shift_taken,
-    input  logic restore_enable,    // repair on execute redirect (wins over shift)
-    input  logic [N-1:0] restore_history,
-    output logic [N-1:0] history
-);
-    always_ff @(posedge clock or posedge reset) begin
-        if (reset)
-            history <= '0;
-        else if (restore_enable)
-            history <= restore_history;
-        else if (shift_enable)
-            history <= (history << 1) | N'(shift_taken);
-    end
-endmodule : ghsr
-
-// =======================----------===========================================----------====================
-// LHT - Local History Table
-// =======================----------===========================================----------====================
-module lht #(
-    parameter int ADDRESS_WIDTH = 32,
-    parameter int ENTRIES = 32,
-    parameter int HISTORY_LENGTH = 5
-)(
-    input  logic clock,
-    input  logic reset,
-    input  logic [ADDRESS_WIDTH-1:0] lookup_PC,
-    output logic [HISTORY_LENGTH-1:0] lookup_hist,
-    input  logic update_enable,
-    input  logic [ADDRESS_WIDTH-1:0] update_PC,
-    input  logic update_taken
-);
-    localparam int indexWidth = $clog2(ENTRIES);
-
-    initial begin
-        assert (2**indexWidth == ENTRIES) else $fatal(0, "LHT: ENTRIES must be a power of 2");
-    end
-
-    logic [HISTORY_LENGTH-1:0] histories [0:ENTRIES-1];
-    logic [indexWidth-1:0] read_index;
-    logic [indexWidth-1:0] write_index;
-	logic [HISTORY_LENGTH-2:0] write_hist;
-
-    assign read_index  = lookup_PC[indexWidth+1:2];
-    assign write_index = update_PC[indexWidth+1:2];
-    assign lookup_hist = histories[read_index];
-	assign write_hist  = histories[write_index][HISTORY_LENGTH-2:0];
-
-    always_ff @(posedge clock or posedge reset) begin
-        if (reset) begin
-            for (int entry = 0; entry < ENTRIES; entry++)
-                histories[entry] <= '0;
-        end else if (update_enable) begin
-            histories[write_index] <= {write_hist, update_taken};
-        end
-    end
-endmodule : lht
-
-// =======================----------===========================================----------====================
-// BHT - Branch History Table
-// =======================----------===========================================----------====================
-module bht #(
-    parameter int ADDRESS_WIDTH = 32,
-    parameter int ENTRIES = 32,
-    parameter logic [1:0] RESET_VALUE = 2'b01
-)(
-    input  logic clock,
-    input  logic reset,
-    input  logic [ADDRESS_WIDTH-1:0] lookup_PC,
-	input  logic [$clog2(ENTRIES)-1:0] predict_hist,
-    output logic predict_taken,
-    input  logic update_enable,
-    input  logic [ADDRESS_WIDTH-1:0] update_PC,
-	input  logic [$clog2(ENTRIES)-1:0] update_hist,
-    input  logic update_taken
-);
-    localparam int indexWidth = $clog2(ENTRIES);
-
-    logic [1:0] counters [0:ENTRIES-1];
-    logic [indexWidth-1:0] read_index;
-    logic [indexWidth-1:0] write_index;
-    logic [1:0] next_counter;
-
-    assign read_index = lookup_PC[indexWidth+1:2] ^ predict_hist;
-    assign write_index = update_PC[indexWidth+1:2] ^ update_hist;
-    assign predict_taken = counters[read_index][1];
-
-    always_comb begin
-        next_counter = counters[write_index];
-        if (update_taken) begin
-            if (counters[write_index] != 2'b11)
-                next_counter = counters[write_index] + 2'b01;
-        end else begin
-            if (counters[write_index] != 2'b00)
-                next_counter = counters[write_index] - 2'b01;
-        end
-    end
-
-    always_ff @(posedge clock or posedge reset) begin
-        if (reset) begin
-            for (int entry = 0; entry < ENTRIES; entry++)
-                counters[entry] <= RESET_VALUE;
-        end else if (update_enable) begin
-            counters[write_index] <= next_counter;
-        end
-    end
-endmodule : bht
 
 // =======================----------===========================================----------====================
 // Branch Target Buffer
@@ -355,7 +243,7 @@ module branch_logic_control #(
     parameter int BHT_ENTRIES = 32,
 	parameter int HISTORY_LENGTH = $clog2(BHT_ENTRIES),
     parameter int LHT_ENTRIES = 32,
-    parameter bit USE_LOCAL_HISTORY = 1'b1,
+    parameter bit USE_LOCAL_HISTORY = 1'b1,   // unused now (tournament_predictor replaced the single BHT)
     parameter int BTB_SETS = 8,
     parameter int BTB_WAYS = 8,
     parameter int BTB_ENTRIES = BTB_SETS * BTB_WAYS,
@@ -374,6 +262,10 @@ module branch_logic_control #(
 	// GHSR & LHT snapshot for this fetch lookup
     output logic [HISTORY_LENGTH-1:0] fetch_ghist,
     output logic [HISTORY_LENGTH-1:0] fetch_lhist,
+    // The local and global predictors' separate guesses for this fetch.
+    // The pipeline carries them to Execute for chooser training.
+    output logic fetch_pred_local,
+    output logic fetch_pred_global,
 
     // Execute-stage resolution
     input logic [AWIDTH-1:0] execute_PC,
@@ -389,6 +281,10 @@ module branch_logic_control #(
     // GHSR & LHT snapshot that was live when the executing branch was fetched
     input logic [HISTORY_LENGTH-1:0] execute_ghist,
     input logic [HISTORY_LENGTH-1:0] execute_lhist,
+    // The guesses made at Fetch for the branch now in Execute.
+    // Used to decide whether the predictors disagreed and who was right.
+    input logic execute_pred_local,
+    input logic execute_pred_global,
 
     output logic redirect,
     output logic [AWIDTH-1:0] redirect_target
@@ -396,7 +292,6 @@ module branch_logic_control #(
     logic actual_taken;
     logic branch_eq;
     logic branch_less;
-	logic [HISTORY_LENGTH-1:0] ghist;
     logic bht_guess;
     logic btb_hit;
     logic [AWIDTH-1:0] btb_targ;
@@ -465,75 +360,65 @@ module branch_logic_control #(
     assign update_his = execute_val && conditional_branch_yn;
     assign update_btb = execute_val && (jal_yn || jalr_yn || (conditional_branch_yn && actual_taken));
 
-    // Global history (GHSR): speculative. Live value indexes the BHT at fetch;
-    // fetch_ghist is the checkpoint (value before this instruction's own shift).
-    assign fetch_ghist = ghist;
+    // All direction-prediction logic lives in tournament_predictor:
+    // the local and global histories, both counter tables and the chooser.
+    // This module only turns its answer into a final fetch decision.
 
-    // Local history (LHT): fetch reads the entry for fetch_PC; execute updates
-    // the entry for the resolving branch with its outcome.
-    logic [HISTORY_LENGTH-1:0] lhist;
-    lht #(
-        .ADDRESS_WIDTH(AWIDTH),
-        .ENTRIES(LHT_ENTRIES),
-        .HISTORY_LENGTH(HISTORY_LENGTH)
-    ) localHist (
-        .clock(clk),
-        .reset(rst),
-        .lookup_PC(fetch_PC),
-        .lookup_hist(lhist),
-        .update_enable(update_his),
-        .update_PC(execute_PC),
-        .update_taken(actual_taken)
-    );
-    assign fetch_lhist = lhist;
-
-    // BHT index history source (fetch) and training history (execute, snapshot).
-    logic [HISTORY_LENGTH-1:0] bht_predict_hist;
-    logic [HISTORY_LENGTH-1:0] bht_update_hist;
-    assign bht_predict_hist = USE_LOCAL_HISTORY ? lhist : ghist;
-    assign bht_update_hist  = USE_LOCAL_HISTORY ? execute_lhist : execute_ghist;
-
-    // ---------- Speculative GHSR control ----------
-    // Shift at fetch for each conditional branch that moves into D, using the
-    // predicted direction. Suppressed on an execute redirect (wrong-path fetch).
+    // High when the instruction being fetched is a conditional branch.
+    // Only conditional branches shift the global history.
     logic fetch_cond_branch;
-    logic ghsr_shift;
-    logic [HISTORY_LENGTH-1:0] ghsr_restore;
-
     assign fetch_cond_branch = (fetch_instruct[6:0] == `B_TYPE);
-    assign ghsr_shift = fetch_accept && !redirect && fetch_cond_branch;
-    // Restore from the redirecting instruction's checkpoint. A conditional branch
-    // re-applies its resolved outcome; JAL/JALR leave history unchanged.
-    assign ghsr_restore = conditional_branch_yn ? {execute_ghist[HISTORY_LENGTH-2:0], actual_taken}
-                                                : execute_ghist;
 
-    ghsr #(.N(HISTORY_LENGTH)) global_hist (
-        .clock(clk),
-        .reset(rst),
-        .shift_enable(ghsr_shift),
-        .shift_taken(predict_taken),
-        .restore_enable(redirect),
-        .restore_history(ghsr_restore),
-        .history(ghist)
-    );
+    // The tournament predictor's final taken / not-taken guess.
+    logic tournament_guess;
 
-	// predict index = PC XOR live GHSR; update index = PC XOR the history
-	// snapshot that travelled with the branch (execute_ghist).
-    bht #(
+    tournament_predictor #(
         .ADDRESS_WIDTH(AWIDTH),
-        .ENTRIES(BHT_ENTRIES),
-        .RESET_VALUE(2'b01)
-    ) branchTable (
-        .clock(clk),
-        .reset(rst),
-        .lookup_PC(fetch_PC),
-		.predict_hist(bht_predict_hist),
-        .predict_taken(bht_guess),
-        .update_enable(update_his),
-        .update_PC(execute_PC),
-		.update_hist(bht_update_hist),
-        .update_taken(actual_taken)
+        .COUNTER_TABLE_ENTRIES(BHT_ENTRIES),      // size of the LPT, GPT and chooser
+        .HISTORY_LENGTH(HISTORY_LENGTH),          // history bits (log2 of table size)
+        .LOCAL_HISTORY_ENTRIES(LHT_ENTRIES)       // slots in the local history table
+    ) tournament (
+        .clock(clk), .reset(rst),
+
+        // ---- Fetch: look up a prediction ----
+        .fetch_pc(fetch_PC),                      // which branch is being fetched
+        .final_prediction(tournament_guess),      // the verdict: taken or not taken
+
+        // History snapshots taken now, trained against later at Execute.
+        .fetch_global_history(fetch_ghist),
+        .fetch_local_history(fetch_lhist),
+
+        // Each predictor's own guess, carried for the chooser.
+        .fetch_local_prediction(fetch_pred_local),
+        .fetch_global_prediction(fetch_pred_global),
+
+        // Shift the global history only for a conditional branch that really
+        // enters Decode. A redirect means this fetch is on the wrong path.
+        .fetch_shift_history_enable(fetch_accept && !redirect && fetch_cond_branch),
+        // Shift in the direction the pipeline actually predicted (after the BTB check).
+        .fetch_shift_history_value(predict_taken),
+
+        // ---- Execute: learn from the real outcome ----
+        .execute_conditional_branch_resolved(update_his),  // a real conditional branch is resolving
+        .execute_pc(execute_PC),                  // which branch it was
+        .execute_actual_taken(actual_taken),      // what it really did
+
+        // Snapshots from Fetch, so training hits the counters that made the guess.
+        .execute_global_history(execute_ghist),
+        .execute_local_history(execute_lhist),
+
+        // The guesses from Fetch, so the chooser can see who was right.
+        .execute_local_prediction(execute_pred_local),
+        .execute_global_prediction(execute_pred_global),
+
+        // On a misprediction, rewind the global history to its snapshot.
+        .execute_redirect(redirect),
+        .execute_is_conditional_branch(conditional_branch_yn)  // re-apply real outcome only for branches
     );
+
+    // Feed the tournament's answer into the signal the fetch logic already uses
+    // (predict_taken = bht_guess && btb_hit below).
+    assign bht_guess = tournament_guess;
 
     btb #(
         .AWIDTH(AWIDTH),
