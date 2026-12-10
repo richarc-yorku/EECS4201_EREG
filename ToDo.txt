@@ -3,8 +3,19 @@ GOALS
 	consistent variable names (use constants file)
 
 ToDo
-	need to implement tournament predictor
+	fix, test and finalize to implement tournament predictor modules (may want to merge into one file)
+	update and test synthesis file
+	
 	finish Unit Tests
 	tuning branch predictor modules
 	final benchmarks/simulation(chip size)
-	documentation for presentation
+	documentation for presentation (finish doc and slideshow)
+
+DONE
+	tournament predictor implemented and merged into rv_core
+		local_history_table.sv, local_prediction_table.sv
+		global_history_register.sv, global_prediction_table.sv
+		choice_prediction_table.sv, tournament_predictor.sv
+	synthesis.ys lists all predictor files (branch_logic_control.sv + 6 new files)
+	core verified against the no-predictor baseline (73 programs, 100 random programs, rv32ui 38/38)
+
