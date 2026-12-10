@@ -1,8 +1,19 @@
-Stage2
-	X pipeline registers		(double check this one -R)
-	X stall_flush_logic		(not confident in this but it should allow testing -R)
-	stall signal
-	flush signal
-	Verification
-General
-	asynchronous reset
+GOALS
+	clean and legible code
+	consistent variable names (use constants file)
+
+ToDo
+	final synthesis simulation
+	tuning branch predictor modules
+
+DONE
+	tournament predictor implemented and merged into rv_core
+		local_history_table.sv, local_prediction_table.sv
+		global_history_register.sv, global_prediction_table.sv
+		choice_prediction_table.sv, tournament_predictor.sv
+	synthesis.ys lists all predictor files (branch_logic_control.sv + 6 new files)
+	core verified against the no-predictor baseline (73 programs, 100 random programs, rv32ui 38/38)
+	fix, test and finalize to implement tournament predictor modules
+	finish Unit Tests
+	final benchmarks
+	documentation for presentation (finish doc and slideshow)

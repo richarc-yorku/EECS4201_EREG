@@ -1,0 +1,5 @@
+sort expects DATA_SIZE (256) words
+sort validates its output
+make sure to set TIMEOUT to at least 400,000
+
+bubbleSort.c sorts words in place, as the array is sorted, predictions should become more reliable. It is also relatively massive in terms of cycle count and should therefore adequately train the predictor.

@@ -1,0 +1,25 @@
+Baseline.c runs 128 iterations of integer arithmetic with no data-dependent branches. Its only branch is the loop back-edge, which is taken 127 times and then falls through once.
+
+takenNotTaken.c runs 256 iterations of if (i < 128). The branch goes one direction for 128 iterations, then flips for the other 128. It tests whether the predictor's counters saturate and then switch state at the transition. It has only one transition, so it measures how quickly a predictor adapts to a change in bias.
+
+flipFlop.c runs 256 iterations of if (i & 1), so the branch strictly alternates taken/not-taken. A bimodal predictor (one that tracks only each branch's recent bias) will mispredict about half the time. A predictor that uses history of even one previous outcome learns the pattern almost perfectly.
+
+flipFlopLong.c runs 512 iterations of if (i & 8), which produces blocks of eight taken outcomes followed by eight not-taken. Predicting the flip requires seeing eight same-direction outcomes in a row, so a history shorter than about eight bits will mispredict at every block boundary.
+
+nest.c has an outer loop of 128 and an inner loop of 4. The inner loop's back-edge follows the pattern taken, taken, taken, not-taken, repeated 128 times. The predictor must recognize the fourth iteration as the exit, which takes a history of at least four outcomes.
+
+nestBig.c is the same structure with an inner loop of 16 and an outer loop of 32. The inner exit now follows fifteen taken outcomes and one not-taken, so the predictor needs a history of about 16.
+
+branchFreq.c combines three branches with different periods in one loop. The first, i & 1, has period 2. The second, i & 24, is true for 24 of every 32 iterations and has period 32. The benchmark tests whether the predictor can track several branches at different frequencies without letting them interfere with each other.
+
+conditionalNest.c runs 512 iterations with an outer if (i & 1). Only odd iterations reach the inner if (i & 8), which then alternates in runs of four. The inner branch's outcome depends on bit 3 of the index, and the outer branch determines whether the inner branch executes at all.
+
+random.c generates bits with a 16-bit LFSR and branches on each output bit. All predictors are equal before me. In practice, some branch is also compiled so expect ~%70 accuracy
+
+test.c is a general-purpose benchmark with five sections, each targeting one behavior:
+
+An alternating branch (i & 1) at a single address, like flipFlop.
+A four-way if/else if chain on i % 4, which uses several branch addresses with different targets and tests the BTB.
+Nested loops of 20 and 15, a length between nest.c and nestBig.c.
+Nested conditionals with phases: a constant region, an alternating region, then two constant regions.
+(i & 3) == 0, which is taken once in every four iterations and needs a history of about four to predict well.

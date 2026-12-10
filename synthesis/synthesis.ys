@@ -18,8 +18,15 @@ read_slang -Icode \
     code/register_file.sv \
     code/stall_flush_logic.sv \
     code/writeback.sv \
+    code/local_prediction_table.sv \
+    code/local_history_table.sv \
+    code/global_history_register.sv \
+    code/global_prediction_table.sv \
+    code/choice_prediction_table.sv \
+    code/tournament_predictor.sv \
+    code/branch_logic_control.sv \
     code/rv_core.sv 
-
+    
     echo on
     hierarchy -check -top rv_core
     select -module rv_core

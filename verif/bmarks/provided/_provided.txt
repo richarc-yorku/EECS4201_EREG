@@ -1,0 +1,11 @@
+placeholder folder for compiled files provided by the prof.
+
+BubbleSort.x Copies an 8-element array from memory onto the stack, then bubble-sorts it. A checker verifies the result is ascending. The swap branch depends on the data and its pattern changes as the sort progresses, so the predictor sees a mix of regular loop branches and irregular data branches.
+
+CheckVowel.x Copies a string from memory onto the stack, then scans 20 bytes, counting characters that match a e i o u in either case. The string contains three vowels (e, o, e), so the checker returns 1 if the count is 3. Each character runs through a chain of equality compares, so the branches are highly correlated with each other.
+
+SumArray.x fills a 10-element stack array with arr[i] = i, then sums it to get 45. Both loops are fixed-count and regular, so this is a simple baseline for loop-exit prediction.
+
+fact-short.x Computes factorials recursively, using multiplication by repeated addition. A helper returns 1 only if the sum is 10. Call-and-return benchmark: the recursion creates a deep call stack, and every return needs the return-address stack to predict correctly. The loop and base-case branches are regular.
+
+gcd.x computes gcd using subtractive Euclid, after taking absolute values of both inputs. A checker returns 1 if the result is 4. The loop runs a data-dependent number of times, and its exit and the branch choosing which operand to subtract depend on the values, so these branches are harder to predict than fixed-count loops.

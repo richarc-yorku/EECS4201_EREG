@@ -9,9 +9,12 @@
 
 parameter logic [31:0] ZERO = 32'd0;
 
-/*
- * Define constants as required...
- */
+// Memory defaults
+`define MEM_BASE 32'h01000000
+
+// Width
+`define AWIDTH 32
+`define DWIDTH 32
 
 // NOP
 `define NOP 32'h00000013
