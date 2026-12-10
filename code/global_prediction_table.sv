@@ -9,8 +9,8 @@ module global_prediction_table #(
     input  logic                       update_enable,
     input  logic [ADDRESS_WIDTH-1:0]   update_pc,
     input  logic [$clog2(ENTRIES)-1:0] update_global_history,  
-    input  logic                       update_taken
-    output logic                       global_prediction,
+    input  logic                       update_taken,
+    output logic                       global_prediction
 );
     localparam int INDEX_WIDTH = $clog2(ENTRIES);
 
