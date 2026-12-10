@@ -243,7 +243,6 @@ module branch_logic_control #(
     parameter int BHT_ENTRIES = 32,
 	parameter int HISTORY_LENGTH = $clog2(BHT_ENTRIES),
     parameter int LHT_ENTRIES = 32,
-    parameter bit USE_LOCAL_HISTORY = 1'b1,   // unused now (tournament_predictor replaced the single BHT)
     parameter int BTB_SETS = 8,
     parameter int BTB_WAYS = 8,
     parameter int BTB_ENTRIES = BTB_SETS * BTB_WAYS,

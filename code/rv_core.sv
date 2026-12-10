@@ -26,9 +26,6 @@ module rv_core #(
     localparam int BHT_ENTRIES = 512;
     localparam int GHIST_W = $clog2(BHT_ENTRIES);
     localparam int LHT_ENTRIES = 32;
-    // No longer used: direction prediction is now done by tournament_predictor
-    // (local + global + chooser). Kept so the branch_logic port connection still compiles.
-    localparam bit USE_LOCAL_HISTORY = 1'b0;
 
     // ---------- FETCH STAGE ----------- //
     logic [AWIDTH-1:0] f_pc, pc;
@@ -344,8 +341,7 @@ module rv_core #(
         .AWIDTH(AWIDTH),
         .DWIDTH(DWIDTH),
         .BHT_ENTRIES(BHT_ENTRIES),
-        .LHT_ENTRIES(LHT_ENTRIES),
-        .USE_LOCAL_HISTORY(USE_LOCAL_HISTORY)
+        .LHT_ENTRIES(LHT_ENTRIES)
     ) branch_logic (
         .clk(clk),
         .rst(reset),
