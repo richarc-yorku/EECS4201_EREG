@@ -1,7 +1,7 @@
-`include "constants.svh"
-`include "ras.sv"
-
 `timescale 1ns/1ps
+
+`include "constants.svh"
+`include "branch_logic_control.sv"
 
 `ifndef TIMEOUT
   `define TIMEOUT 32'd500
@@ -23,7 +23,6 @@ module ras_tb;
 	/*
 	 * DUT
 	 */
-
 	logic [AWIDTH-1:0] f_pc	 = '0;
 	logic			   f_push	 = 1'b0;
 	logic			   f_pop	 = 1'b0;
@@ -181,8 +180,8 @@ module ras_tb;
 
 	// Dump commands to produce waveform files.
 	initial begin
-		$dumpfile("btb_tb.vcd");
-		$dumpvars(0, btb_tb);
+		$dumpfile("ras_tb.vcd");
+		$dumpvars(0, ras_tb);
 		$system("date");
 	end
 

@@ -1,7 +1,7 @@
-`include "constants.svh"
-`include "btb.sv"
-
 `timescale 1ns/1ps
+
+`include "constants.svh"
+`include "branch_logic_control.sv"
 
 `ifndef TIMEOUT
   `define TIMEOUT 32'd500
