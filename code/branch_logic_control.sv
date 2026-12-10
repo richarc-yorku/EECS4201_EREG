@@ -31,34 +31,6 @@
 `include "constants.svh"
 /*
 // =======================----------===========================================----------====================
-// Branch Logic Control Head
-// =======================----------===========================================----------====================
-module branch_logic_control_head #(
-    parameter int DWIDTH = 32
-)(
-    input  logic [6:0] opcode_in,
-    input  logic [2:0] funct3_in,
-    input  logic [DWIDTH-1:0] rs1_in,
-    input  logic [DWIDTH-1:0] rs2_in,
-    output logic branch_equal_to_out,
-    output logic branch_less_than_out
-);
-    always_comb begin
-        branch_equal_to_out = 1'b0;
-        branch_less_than_out = 1'b0;
-        if (opcode_in == `B_TYPE) begin
-            branch_equal_to_out = (rs1_in == rs2_in);
-            if (funct3_in == `F3_BLTU || funct3_in == `F3_BGEU)
-                branch_less_than_out = (rs1_in < rs2_in);
-            else
-                branch_less_than_out = ($signed(rs1_in) < $signed(rs2_in));
-        end
-    end
-endmodule : branch_logic_control_head
-*/
-
-
-// =======================----------===========================================----------====================
 // Branch Target Buffer
 // =======================----------===========================================----------====================
 module btb #(
@@ -326,28 +298,17 @@ module branch_logic_control #(
     assign jal_yn = (execute_opcode == `J_TYPE);
     assign jalr_yn = (execute_opcode == `I_TYPE_JALR);
     assign execute_val = conditional_branch_yn || jal_yn || jalr_yn;
-/*
-    branch_logic_control_head #(.DWIDTH(DWIDTH)) branchComparator (
-        .opcode_in(execute_opcode),
-        .funct3_in(executeFunct3),
-        .rs1_in(execute_op1),
-        .rs2_in(execute_op2),
-        .branch_equal_to_out(branch_eq),
-        .branch_less_than_out(branch_less)
-    );
-*/
 
-branch_control #(.DWIDTH(DWIDTH))
-(
-    // inputs
-	.opcode_i(execute_opcode),
-	.funct3_i(executeFunct3)
-	.rs1_i(execute_opcode),
-	.rs2_i(execute_op2),
-    // outputs
-	.breq_o(branch_eq),
-	.brlt_o(branch_less)
-);
+	branch_control #(.DWIDTH(DWIDTH)) branchComparator(
+		// inputs
+		.opcode_i(execute_opcode),
+		.funct3_i(executeFunct3),
+		.rs1_i(execute_opcode),
+		.rs2_i(execute_op2),
+	    // outputs
+		.breq_o(branch_eq),
+		.brlt_o(branch_less)
+	);
 
     always_comb begin
         actual_taken = 1'b0;
