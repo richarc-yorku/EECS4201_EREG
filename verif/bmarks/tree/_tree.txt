@@ -1,2 +1,4 @@
 tree expects DATA_SIZE (1024) sets of 3 words in the format: <value><left addr><right addr>
 null children are represented by -1 (FFFFFFFF)
+
+recursiveTree.c has a lot of recursive calls, should exercise RAS well while also being quite sizeable

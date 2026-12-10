@@ -1,1 +1,5 @@
 searches expect DATA_SIZE (2048) words sorted from high to low with at least one value: TARGET (0xDEADBEEF)
+
+linearSearch.x scans words for the key 0xDEADBEEF. The beq on the key is taken only once, at the match. The back-edge bne is taken on every iteration except the last. This should benefit from any branch predictor as even a basic one will predict not-taken reliably and prevent squashing.
+
+binarySearch.x Searches an array for the same key. It takes at most about 11 probes. The direction branch (bltu) depends on each probed value, so its outcome is hard to predict and mispredicts often. The loop exit is short and irregular, since the number of probes varies with the key.

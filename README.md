@@ -65,12 +65,11 @@ All runs below pass. Each configuration was run on the same set of benchmarks. T
 
 | Benchmark | No prediction | BTB only | Gshare | Local | Tournament |
 |---|---:|---:|---:|---:|---:|
-| Fibonacci | 516 | 266 | 276 | 284 | 284 |
+| Baseline | 516 | 266 | 276 | 284 | 284 |
 | branchFreq | 6290 | 5730 | 5830 | 5522 | 5494 |
 | conditionalNest | 6669 | 6665 | 5651 | 5415 | 5413 |
 | flipFlop | 2957 | 2955 | 2447 | 2453 | 2449 |
 | flipFlopLong | 5901 | 5129 | 5071 | 4893 | 4893 |
-| jump | 9233 | 7953 | 7901 | 7731 | 7731 |
 | nest | 4749 | 3981 | 3735 | 3741 | 3739 |
 | nestBig | 4269 | 3309 | 3325 | 3343 | 3341 |
 | random | 5257 | 4985 | 5013 | 5025 | 5011 |
@@ -87,7 +86,7 @@ All runs below pass. Each configuration was run on the same set of benchmarks. T
 
 Key observations:
 - **Direction prediction matters most for branch-heavy code with irregular patterns.** On `conditionalNest` the tournament predictor reduces cycles by about 19% relative to no prediction, and on `bubbleSort__sort` by about 15%.
-- **The tournament predictor is the best or tied-best configuration on most benchmarks.** It has the lowest cycle count on `branchFreq`, `conditionalNest`, `flipFlop`, `jump`, and `bubbleSort__sort`. Its branch accuracy on `branchFreq` is 98.32%, compared with 92.85% for non-speculative gshare and 97.86% for the local predictor alone.
+- **The tournament predictor is the best or tied-best configuration on most benchmarks.** It has the lowest cycle count on `branchFreq`, `conditionalNest`, `flipFlop`, and `bubbleSort__sort`. Its branch accuracy on `branchFreq` is 98.32%, compared with 92.85% for non-speculative gshare and 97.86% for the local predictor alone.
 - **Gshare alone is not always better than local.** On several benchmarks the local predictor was as good as or better than gshare. This is the motivation for the chooser: a single global index struggles when local patterns dominate.
 - **The chooser cannot fix every case.** On `random`, the tournament predictor matches gshare (73.44% accuracy), since the branch outcomes are essentially unpredictable from history.
 - **Small programs are dominated by warm-up.** Gshare performed poorly on programs shorter than about 1000 cycles, because the counters have little time to train.

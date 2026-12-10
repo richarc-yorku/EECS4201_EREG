@@ -1,7 +1,10 @@
+each folder contains raw .c files to be compiled into .x files for the core to run
+each folder contains a small writeup as to what each benchmark tests
+
 patterns require no data
 searches expect 2048 words of sorted data containing at least one 0xDEADBEEF
 bubblesorts expect 128 words of data
 tree expect 1024 sets of 3 word pairs
 
-each test outputs 1 when successfully run; if a test does not return 1, woe upon ye for thine core has failed
+each test outputs 1 when successfully run; if a test does not return a value, woe upon ye for thine core has failed (or the testbench is bad)
 more information can be found within each folder
