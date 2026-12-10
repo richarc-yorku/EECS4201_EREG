@@ -120,6 +120,7 @@ module top_tb;
    int branches = 0;
    int bp_miss  = 0;
    int jumps	= 0;
+   int jalr		= 0;
 
    `ifdef HAS_STALL_SIGNAL
       `define GET_STALL (hut.stall)
@@ -152,6 +153,7 @@ initial begin
          end
 		 
 		 if (hut.e_opcode == `J_TYPE) jumps++;
+		 if (hut.e_opcode == `I_TYPE_JALR) jalr++;
 		 if (hut.e_opcode == `B_TYPE) begin
 			branches++;
 			if (hut.branch_logic.actual_taken != hut.branch_logic.execute_predict_taken)
@@ -178,6 +180,7 @@ initial begin
       $display("Final CPI    : %0.2f", cpi);
 	  $display("Branches     : %0d", branches);
 	  $display("Jumps        : %0d", jumps);
+	  $display("Jalr         : %0d", jalr);
 	  $display("Accuracy     : %0.2f%%", 100.0 * (branches - bp_miss) / branches);
       $display("===========================================\n");
    endfunction
