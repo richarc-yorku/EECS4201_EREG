@@ -61,19 +61,29 @@ The `verif` directory contains a Verilator-based testbench (`top_tb.sv`, driven 
 
 ## Results
 
-All runs below pass. Each configuration was run on the same set of benchmarks. The full logs, including IPC and misprediction counts, are in `results.txt`. Cycle counts are shown for a selection of benchmarks:
+All runs below pass. Each configuration was run on the same set of benchmarks. The full logs, including IPC and misprediction counts, are in `/verif/results.txt`. Cycle counts are shown for a selection of benchmarks:
 
 | Benchmark | No prediction | BTB only | Gshare | Local | Tournament |
-|---|---|---|---|---|---|---|
-| Fibonacci | 516 | **266** | 276 | 284 | 284 |
-| branchFreq | 6290 | 5730 | 5830 | 5522 | **5494** |
-| conditionalNest | 6669 | 5525 | 5651 | 5415 | **5413** |
-| flipFlop | 2957 | 2955 | 2447 | 2453 | **2449** |
-| random | 5257 | 4985 | **5013** | 5025 | **5013** |
-| jump | 9233 | 7953 | 7901 | 7731 | **7731** |
-| linearSearch__search | 12586 | **8996** | 9000 | 9014 | 9004 |
-| bubbleSort__sort | 379404 | 332318 | 338116 | 321894 | **321612** |
-| recursiveTree__tree | 57369 | **47135** | 47137 | 47151 | 47141 |
+|---|---:|---:|---:|---:|---:|
+| Fibonacci | 516 | 266 | 276 | 284 | 284 |
+| branchFreq | 6290 | 5730 | 5830 | 5522 | 5494 |
+| conditionalNest | 6669 | 6665 | 5651 | 5415 | 5413 |
+| flipFlop | 2957 | 2955 | 2447 | 2453 | 2449 |
+| flipFlopLong | 5901 | 5129 | 5071 | 4893 | 4893 |
+| jump | 9233 | 7953 | 7901 | 7731 | 7731 |
+| nest | 4749 | 3981 | 3735 | 3741 | 3739 |
+| nestBig | 4269 | 3309 | 3325 | 3343 | 3341 |
+| random | 5257 | 4985 | 5013 | 5025 | 5011 |
+| takenNotTaken | 2316 | 1806 | 1808 | 1822 | 1812 |
+| BubbleSort | 1897 | 1795 | 1825 | 1863 | 1849 |
+| CheckVowel | 1396 | 1316 | 1350 | 1358 | 1332 |
+| SumArray | 404 | 358 | 372 | 390 | 394 |
+| fact-short | 1103 | 933 | 923 | 943 | 919 |
+| gcd | 615 | 491 | 505 | 523 | 519 |
+| binarySearch__search | 148 | 132 | 134 | 138 | 138 |
+| linearSearch__search | 12586 | 8996 | 9000 | 9014 | 9004 |
+| bubbleSort__sort | 379404 | 332318 | 338116 | 321894 | 321616 |
+| recursiveTree__tree | 57369 | 47135 | 47137 | 47151 | 47141 |
 
 Key observations:
 - **Direction prediction matters most for branch-heavy code with irregular patterns.** On `conditionalNest` the tournament predictor reduces cycles by about 19% relative to no prediction, and on `bubbleSort__sort` by about 15%.
