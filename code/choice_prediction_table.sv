@@ -9,7 +9,7 @@ module choice_prediction_table #(
     input  logic learn_enable,
     input  logic [$clog2(ENTRIES)-1:0] learn_index,
     input  logic global_predictor_was_right,
-    output logic trust_global_predictor,
+    output logic trust_global_predictor
 );
   
     logic [1:0] trust_counters [0:ENTRIES-1];
