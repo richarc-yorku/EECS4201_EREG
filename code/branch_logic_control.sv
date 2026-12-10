@@ -326,7 +326,7 @@ module branch_logic_control #(
     assign jal_yn = (execute_opcode == `J_TYPE);
     assign jalr_yn = (execute_opcode == `I_TYPE_JALR);
     assign execute_val = conditional_branch_yn || jal_yn || jalr_yn;
-
+/*
     branch_logic_control_head #(.DWIDTH(DWIDTH)) branchComparator (
         .opcode_in(execute_opcode),
         .funct3_in(executeFunct3),
@@ -335,6 +335,19 @@ module branch_logic_control #(
         .branch_equal_to_out(branch_eq),
         .branch_less_than_out(branch_less)
     );
+*/
+
+branch_control #(.DWIDTH(DWIDTH))
+)(
+    // inputs
+	.opcode_i(execute_opcode),
+	.funct3_i(executeFunct3)
+	.rs1_i(execute_opcode),
+	.rs2_i(execute_op2),
+    // outputs
+	.breq_o(branch_eq),
+	.brlt_o(branch_less)
+);
 
     always_comb begin
         actual_taken = 1'b0;
